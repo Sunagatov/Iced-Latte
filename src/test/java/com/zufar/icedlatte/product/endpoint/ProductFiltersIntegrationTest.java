@@ -29,6 +29,17 @@ class ProductFiltersIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    @DisplayName("Rejects an unsupported page offset using the default page size")
+    void rejectsUnsupportedPageOffset() {
+        given(specification)
+                .queryParam("page", Integer.MAX_VALUE)
+                .get()
+                .then()
+                .statusCode(HttpStatus.BAD_REQUEST.value())
+                .body("detail", containsString("offset outside the supported range"));
+    }
+
+    @Test
     @DisplayName("Should return available brands and sellers")
     void shouldReturnAvailableBrandsAndSellers() {
         given(specification)

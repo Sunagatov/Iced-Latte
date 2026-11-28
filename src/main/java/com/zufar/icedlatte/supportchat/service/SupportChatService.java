@@ -10,6 +10,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.zufar.icedlatte.common.pagination.PageRequestFactory;
 import com.zufar.icedlatte.security.api.dto.CurrentUserSnapshot;
 import com.zufar.icedlatte.supportchat.config.SupportChatProperties;
 import com.zufar.icedlatte.supportchat.entity.SupportConversationEntity;
@@ -63,7 +64,7 @@ public class SupportChatService {
         int safeSize = Math.clamp(size, 1, MAX_PAGE_SIZE);
         OffsetDateTime createdAfter = OffsetDateTime.now().minusDays(properties.retentionDays());
         Sort sortObject = Sort.by(Sort.Direction.ASC, "createdAt");
-        PageRequest pageable = PageRequest.of(Math.max(page, 0), safeSize, sortObject);
+        PageRequest pageable = PageRequestFactory.of(Math.max(page, 0), safeSize, sortObject);
         return messageRepository.findByConversationIdAndVisibleToCustomerTrueAndCreatedAtAfter(
                 conversationId, createdAfter, pageable);
     }
