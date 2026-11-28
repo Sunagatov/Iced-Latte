@@ -124,7 +124,7 @@ public class ProductService implements ProductCatalogApi {
                 minRatingSpec(minAvg),
                 brandNamesSpec(brandNames),
                 sellerNamesSpec(sellerNames),
-                nameContainsSpec(keyword));
+                nameOrBrandContainsSpec(keyword));
 
         Page<ProductInfo> rawPage =
                 productInfoRepository.findAll(spec, PageRequestFactory.of(page, size, sortAttr, sortDir));

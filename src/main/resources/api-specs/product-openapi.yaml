@@ -178,7 +178,7 @@ paths:
             items:
               type: "string"
         - name: "keyword"
-          description: "Search keyword to filter products by name (case-insensitive)."
+          description: "Search keyword to filter products by name or brand (case-insensitive)."
           in: "query"
           required: false
           schema:

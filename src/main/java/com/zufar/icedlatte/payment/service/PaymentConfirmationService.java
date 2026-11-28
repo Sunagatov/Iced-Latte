@@ -42,7 +42,7 @@ public class PaymentConfirmationService {
         if (stripeAmount == null
                 || stripeCurrency == null
                 || paymentIntent == null
-                || !stripeAmount.equals(payment.getAmountMinor())
+                || !matchesExpectedAmount(payment.getAmountMinor(), stripeAmount, stripeSession)
                 || !stripeCurrency.equalsIgnoreCase(payment.getCurrency())) {
             String logMessage =
                     "payment.reconciliation_failed: orderId={}, expected={}_{}, stripe={}_{}, paymentIntentPresent={}, source={}";
@@ -77,6 +77,18 @@ public class PaymentConfirmationService {
         cartCheckoutApi.deleteCartForUser(payment.getUserId());
         String logMessage = "payment.confirmed: orderId={}, paymentIntentId={}, source={}";
         log.info(logMessage, orderId, paymentIntent, eventType);
+    }
+
+    private static boolean matchesExpectedAmount(long expectedSubtotal, long total, Session session) {
+        var details = session.getTotalDetails();
+        Long reportedShipping = details == null ? null : details.getAmountShipping();
+        long shipping = reportedShipping == null ? 0L : reportedShipping;
+        Long subtotal = session.getAmountSubtotal();
+        // Checkout chooses the shipping rate. Verify the trusted breakdown against the order's item subtotal.
+        return shipping >= 0
+                && shipping <= total
+                && total - shipping == expectedSubtotal
+                && (subtotal == null ? shipping == 0 : subtotal == expectedSubtotal);
     }
 
     private void markReconciliationFailed(Payment payment, PaymentConfirmationSource source, String eventType) {

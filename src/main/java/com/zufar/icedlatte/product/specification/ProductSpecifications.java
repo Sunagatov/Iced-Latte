@@ -39,10 +39,11 @@ public class ProductSpecifications {
                 : (r, _, _) -> r.get("sellerName").in(sellerNames);
     }
 
-    public static Specification<ProductInfo> nameContainsSpec(String keyword) {
+    public static Specification<ProductInfo> nameOrBrandContainsSpec(String keyword) {
         if (keyword == null || keyword.isBlank()) return NONE;
         String pattern = "%" + escapeLike(keyword.toLowerCase(Locale.ROOT).trim()) + "%";
-        return (r, _, cb) -> cb.like(cb.lower(r.get("name")), pattern, '\\');
+        return (r, _, cb) -> cb.or(
+                cb.like(cb.lower(r.get("name")), pattern, '\\'), cb.like(cb.lower(r.get("brandName")), pattern, '\\'));
     }
 
     private static String escapeLike(String value) {

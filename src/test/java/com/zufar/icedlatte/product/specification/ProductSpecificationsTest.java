@@ -39,8 +39,10 @@ class ProductSpecificationsTest {
         @Test
         @DisplayName("returns the no-op specification for null or blank keyword filters")
         void returnsNoOpSpecificationForNullOrBlankKeywordFilters() {
-            assertThat(eval(ProductSpecifications.nameContainsSpec(null))).isNull();
-            assertThat(eval(ProductSpecifications.nameContainsSpec("  "))).isNull();
+            assertThat(eval(ProductSpecifications.nameOrBrandContainsSpec(null)))
+                    .isNull();
+            assertThat(eval(ProductSpecifications.nameOrBrandContainsSpec("  ")))
+                    .isNull();
         }
     }
 
@@ -67,7 +69,7 @@ class ProductSpecificationsTest {
         @Test
         @DisplayName("creates a specification for a non-blank keyword")
         void createsSpecificationForNonBlankKeyword() {
-            assertThat(ProductSpecifications.nameContainsSpec("latte")).isNotNull();
+            assertThat(ProductSpecifications.nameOrBrandContainsSpec("latte")).isNotNull();
         }
     }
 

@@ -63,6 +63,44 @@ class PaymentConfirmationServiceTest {
     }
 
     @Test
+    @DisplayName("a paid session reconciles when an explicit shipping charge explains the total")
+    void confirmPaid_explicitShipping_marksPaid() {
+        Payment payment = payment(PaymentStatus.STRIPE_SESSION_CREATED);
+        Session session = shippingSession(1000L, 2500L, 1500L);
+
+        when(paymentRepository.findByOrderIdForUpdate(ORDER_ID)).thenReturn(Optional.of(payment));
+        when(orderPaymentApi.confirmPayment(ORDER_ID, "Stripe payment confirmed"))
+                .thenReturn(true);
+
+        service.confirmPaid(ORDER_ID, session, WEBHOOK_SOURCE);
+
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PAID);
+    }
+
+    @Test
+    @DisplayName("a shipping charge cannot make an inconsistent total valid")
+    void confirmPaid_inconsistentShipping_failsReconciliation() {
+        Payment payment = payment(PaymentStatus.STRIPE_SESSION_CREATED);
+        Session session = shippingSession(1000L, 2501L, 1500L);
+
+        when(paymentRepository.findByOrderIdForUpdate(ORDER_ID)).thenReturn(Optional.of(payment));
+
+        service.confirmPaid(ORDER_ID, session, WEBHOOK_SOURCE);
+
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.RECONCILIATION_FAILED);
+        verify(orderPaymentApi, never()).confirmPayment(any(), any());
+    }
+
+    private static Session shippingSession(long subtotal, long total, long shippingAmount) {
+        Session session = session(total, "pi_test");
+        Session.TotalDetails details = new Session.TotalDetails();
+        details.setAmountShipping(shippingAmount);
+        session.setTotalDetails(details);
+        session.setAmountSubtotal(subtotal);
+        return session;
+    }
+
+    @Test
     @DisplayName("amount mismatch fails closed")
     void confirmPaid_amountMismatch_setsReconciliationFailed() {
         Payment payment = payment(PaymentStatus.STRIPE_SESSION_CREATED);
@@ -137,10 +175,10 @@ class PaymentConfirmationServiceTest {
     }
 
     private static Session session(Long amountTotal, String paymentIntent) {
-        Session session = mock(Session.class);
-        when(session.getAmountTotal()).thenReturn(amountTotal);
-        when(session.getCurrency()).thenReturn("usd");
-        when(session.getPaymentIntent()).thenReturn(paymentIntent);
+        Session session = new Session();
+        session.setAmountTotal(amountTotal);
+        session.setCurrency("usd");
+        session.setPaymentIntent(paymentIntent);
         return session;
     }
 }

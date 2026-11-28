@@ -68,6 +68,18 @@ class ProductFiltersIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    @DisplayName("Matches brand keywords even when the product name does not contain the brand")
+    void matchesBrandKeywords() {
+        given(specification)
+                .queryParam("keyword", "sTaRbUcKs")
+                .get()
+                .then()
+                .statusCode(HttpStatus.OK.value())
+                .body("products", not(empty()))
+                .body("products.brandName", everyItem(is("Starbucks")));
+    }
+
+    @Test
     @DisplayName("Should treat SQL wildcard characters in keyword as literal text")
     void shouldTreatSqlWildcardCharactersInKeywordAsLiteralText() {
         given(specification)

@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 
 import com.zufar.icedlatte.common.http.ApiPaths;
 import com.zufar.icedlatte.openapi.dto.*;
+import com.zufar.icedlatte.product.service.ProductFirstPageCache;
 import com.zufar.icedlatte.product.service.ProductService;
 
 import lombok.RequiredArgsConstructor;
@@ -27,6 +28,7 @@ public class ProductsEndpoint implements com.zufar.icedlatte.openapi.product.api
     public static final String PRODUCTS_URL = ApiPaths.PRODUCTS;
 
     private final ProductService productService;
+    private final ProductFirstPageCache firstPageCache;
 
     @Override
     @GetMapping("/sellers")
@@ -53,6 +55,17 @@ public class ProductsEndpoint implements com.zufar.icedlatte.openapi.product.api
             @RequestParam(name = "brand_names", required = false) List<String> brandNames,
             @RequestParam(name = "seller_names", required = false) List<String> sellerNames,
             @RequestParam(name = "keyword", required = false) String keyword) {
+
+        if ((pageNumber == null || pageNumber == 0)
+                && (pageSize == null || pageSize <= 50)
+                && minPrice == null
+                && maxPrice == null
+                && minimumAverageRating == null
+                && brandNames == null
+                && sellerNames == null
+                && keyword == null) {
+            return ResponseEntity.ok(firstPageCache.get(pageSize, sortAttribute, sortDirection));
+        }
 
         return ResponseEntity.ok(productService.getProductDtos(
                 pageNumber,
