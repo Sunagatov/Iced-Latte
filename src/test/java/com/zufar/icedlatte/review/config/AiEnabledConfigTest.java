@@ -34,15 +34,15 @@ class AiEnabledConfigTest {
                     .openAiChatModel(
                             "local-test-only",
                             "http://127.0.0.1:" + server.getAddress().getPort() + "/v1",
-                            "test-model",
+                            "gpt-6-luna",
                             new AiUsageProperties(100, 2, 20000, 256));
             assertThatThrownBy(() -> model.chat("hello")).isInstanceOf(RuntimeException.class);
             assertThat(calls.get()).isEqualTo(1);
-            assertThat(new ObjectMapper()
-                            .readTree(request.get())
-                            .get("max_tokens")
-                            .asInt())
-                    .isEqualTo(256);
+            var payload = new ObjectMapper().readTree(request.get());
+            assertThat(payload.get("max_completion_tokens").asInt()).isEqualTo(256);
+            assertThat(payload.get("reasoning_effort").asText()).isEqualTo("none");
+            assertThat(payload.has("max_tokens")).isFalse();
+            assertThat(payload.has("temperature")).isFalse();
         } finally {
             server.stop(0);
         }

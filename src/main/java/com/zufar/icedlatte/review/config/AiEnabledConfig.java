@@ -24,15 +24,19 @@ class AiEnabledConfig {
             @Value("${ai.base-url}") String baseUrl,
             @Value("${ai.model-name}") String modelName,
             AiUsageProperties usage) {
-        return OpenAiChatModel.builder()
+        var builder = OpenAiChatModel.builder()
                 .apiKey(apiKey)
                 .baseUrl(baseUrl)
                 .modelName(modelName)
-                .temperature(0.0)
-                .maxTokens(usage.maxOutputTokens())
+                .maxCompletionTokens(usage.maxOutputTokens())
                 .maxRetries(0)
-                .timeout(Duration.ofSeconds(20))
-                .build();
+                .timeout(Duration.ofSeconds(20));
+        if (modelName.startsWith("gpt-6")) {
+            builder.reasoningEffort("none");
+        } else {
+            builder.temperature(0.0);
+        }
+        return builder.build();
     }
 
     @Bean
