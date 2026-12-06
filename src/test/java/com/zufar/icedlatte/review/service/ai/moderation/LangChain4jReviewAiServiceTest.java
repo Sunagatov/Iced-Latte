@@ -17,6 +17,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Pageable;
@@ -125,6 +128,20 @@ class LangChain4jReviewAiServiceTest {
         var result = service.summarize(productId);
 
         assertThat(result).isEmpty();
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   ", "\n"})
+    void summarize_emptyProviderResponseFailsInsteadOfClearingSavedSummary(String response) {
+        UUID productId = UUID.randomUUID();
+        ProductReview review = mock(ProductReview.class);
+        when(review.getText()).thenReturn("Smooth coffee");
+        when(reviewRepository.findAllByProductId(eq(productId), any(Pageable.class)))
+                .thenReturn(List.of(review));
+        when(reviewAiService.aggregateSummary(anyString())).thenReturn(response);
+
+        assertThatThrownBy(() -> service.summarize(productId)).isInstanceOf(ReviewSummaryException.class);
     }
 
     @Test

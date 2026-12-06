@@ -70,7 +70,11 @@ class LangChain4jReviewAiService implements ReviewModerationService, ProductSumm
             }
             var combined = reviews.stream().map(r -> "- " + r.getText()).collect(Collectors.joining("\n"));
             var input = combined.substring(0, Math.min(combined.length(), usageProperties.maxInputChars()));
-            return usageGuard.call(input, () -> reviewAiService.aggregateSummary(input));
+            var summary = usageGuard.call(input, () -> reviewAiService.aggregateSummary(input));
+            if (summary == null || summary.isBlank()) {
+                throw new IllegalStateException("AI returned an empty review summary");
+            }
+            return summary.trim();
         } catch (ResponseStatusException e) {
             throw e;
         } catch (Exception e) {
