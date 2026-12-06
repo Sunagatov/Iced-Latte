@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.net.InetSocketAddress;
+import java.net.ProxySelector;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -222,7 +223,11 @@ class ReviewSummaryIntegrationTest extends AuthenticatedUserIntegrationSupport {
                         "NEXT_PUBLIC_STRIPE_ENABLED",
                         "false"));
         Process server = builder.start();
-        try (var http = HttpClient.newHttpClient()) {
+        // The paid provider can use an operator proxy; local readiness must stay on loopback.
+        try (var http = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .proxy(ProxySelector.of(null))
+                .build()) {
             long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
             boolean ready = false;
             while (System.nanoTime() < deadline && server.isAlive()) {
