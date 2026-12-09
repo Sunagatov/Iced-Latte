@@ -1,5 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.4.xsd">
+    <suppress until="2027-01-08Z">
+        <notes><![CDATA[
+        Swagger UI 5.34.1 swagger-ui-bundle.js, exact audited bytes only.
+        CVE-2026-144292 and CVE-2026-140391 require SAFE_FOR_TEMPLATES plus
+        reparsing/compilation by a template engine. This bundle's sole DOMPurify
+        call does not enable that mode, forbids form tags, and renders through
+        React without template compilation. See docs/security/dependency-check-applicability.md.
+        This is a time-limited applicability decision, not a library upgrade.
+        ]]></notes>
+        <sha1>7d113b6e633b7921257d8cbf74a0f4978765016a</sha1>
+        <cve>CVE-2026-144292</cve>
+        <cve>CVE-2026-140391</cve>
+    </suppress>
+    <suppress until="2027-01-08Z">
+        <notes><![CDATA[
+        Swagger UI 5.34.1 swagger-ui-es-bundle.js has the same audited sanitizer
+        call and React rendering path. Scope is this exact file hash and these
+        two template-compilation advisories; all other findings remain enforced.
+        See docs/security/dependency-check-applicability.md and reassess before expiry.
+        ]]></notes>
+        <sha1>477807559af3e5839f7080e0da21e8cf53d0416c</sha1>
+        <cve>CVE-2026-144292</cve>
+        <cve>CVE-2026-140391</cve>
+    </suppress>
     <suppress>
         <notes><![CDATA[
         Apache Kafka marks CVE-2026-41115 as a documentation/ACL guidance issue.
