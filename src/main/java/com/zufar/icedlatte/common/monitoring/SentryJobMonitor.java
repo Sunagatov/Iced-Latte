@@ -21,6 +21,12 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class SentryJobMonitor {
 
+    private final JobExecutionMetrics executionMetrics;
+
+    public void register(String task) {
+        executionMetrics.register(task);
+    }
+
     @Value("${sentry.enabled:false}")
     private boolean sentryEnabled;
 
@@ -28,7 +34,7 @@ public class SentryJobMonitor {
         SentryId checkInId = captureCheckIn(monitorSlug, monitorConfig);
         long startedAt = System.nanoTime();
         try {
-            job.run();
+            executionMetrics.run(monitorSlug, job);
             captureCheckIn(
                     monitorSlug,
                     CheckInStatus.OK,

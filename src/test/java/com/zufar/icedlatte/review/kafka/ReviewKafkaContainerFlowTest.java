@@ -102,7 +102,8 @@ class ReviewKafkaContainerFlowTest {
                             objectMapper,
                             properties,
                             outboxEventRepository,
-                            new SentryJobMonitor(),
+                            new SentryJobMonitor(new com.zufar.icedlatte.common.monitoring.JobExecutionMetrics(
+                                    new io.micrometer.core.instrument.simple.SimpleMeterRegistry())),
                             new SentryHandledExceptionReporter())
                     .publishPendingOutboxEvents();
 

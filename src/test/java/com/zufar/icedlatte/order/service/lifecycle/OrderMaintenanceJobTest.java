@@ -43,6 +43,9 @@ class OrderMaintenanceJobTest {
     @SuppressWarnings("unused")
     private PlatformTransactionManager transactionManager;
 
+    @Mock
+    private RefundBacklogMetrics refundBacklogMetrics;
+
     @InjectMocks
     private OrderMaintenanceJob orderMaintenanceJob;
 
@@ -77,5 +80,20 @@ class OrderMaintenanceJobTest {
 
         verify(orderStatusTransitioner).expireUnpaid(staleOrderId, "Unpaid order expired");
         verify(orderStatusTransitioner).expireUnpaid(nextOrderId, "Unpaid order expired");
+    }
+
+    @Test
+    void refundMonitorUsesExactCountAndOldestOrderWithoutChangingPaymentState() {
+        var oldestTime = java.time.OffsetDateTime.now().minusDays(2);
+        Order oldest = Order.builder().id(UUID.randomUUID()).build();
+        oldest.setUpdatedAt(oldestTime);
+        when(orderRepository.count(org.mockito.ArgumentMatchers.<Specification<Order>>any()))
+                .thenReturn(151L);
+        when(orderRepository.findAll(org.mockito.ArgumentMatchers.<Specification<Order>>any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(oldest)));
+        orderMaintenanceJob.checkStuckRefundsInternal();
+        verify(refundBacklogMetrics).record(151, oldestTime);
+        verifyNoInteractions(orderStatusTransitioner);
+        verify(orderRepository, never()).save(any());
     }
 }

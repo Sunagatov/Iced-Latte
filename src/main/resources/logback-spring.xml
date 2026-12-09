@@ -13,7 +13,7 @@
     <!-- ========================================== -->
     <appender name="ConsoleAppender" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
-            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS,UTC} [%thread] %-5level %-40logger{40} - %msg%n</pattern>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS,UTC} [%thread] %-5level %-40logger{40} - %msg traceId=%X{traceId:-} spanId=%X{spanId:-} correlationId=%X{correlationId:-}%n</pattern>
         </encoder>
     </appender>
 

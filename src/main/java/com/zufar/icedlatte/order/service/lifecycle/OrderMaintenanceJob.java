@@ -3,9 +3,12 @@ package com.zufar.icedlatte.order.service.lifecycle;
 import java.time.OffsetDateTime;
 import java.util.List;
 
+import jakarta.annotation.PostConstruct;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -32,6 +35,7 @@ public class OrderMaintenanceJob {
     private static final String REFUND_MONITOR_SLUG = "order-refund-monitor-job";
 
     private final OrderRepository orderRepository;
+    private final RefundBacklogMetrics refundBacklogMetrics;
     private final OrderStatusTransitioner orderStatusTransitioner;
     private final SentryJobMonitor sentryJobMonitor;
     private final PlatformTransactionManager transactionManager;
@@ -44,6 +48,12 @@ public class OrderMaintenanceJob {
 
     @Value("${order.maintenance.batch-size:100}")
     private int batchSize;
+
+    @PostConstruct
+    void registerJobMetrics() {
+        sentryJobMonitor.register(EXPIRATION_MONITOR_SLUG);
+        sentryJobMonitor.register(REFUND_MONITOR_SLUG);
+    }
 
     @Scheduled(fixedDelayString = "${order.expiration-check-interval-ms:3600000}")
     public void expireUnpaidOrders() {
@@ -81,20 +91,23 @@ public class OrderMaintenanceJob {
                 () -> transactionTemplate(true).executeWithoutResult(_ -> checkStuckRefundsInternal()));
     }
 
-    private void checkStuckRefundsInternal() {
-        OffsetDateTime cutoff = OffsetDateTime.now().minusHours(4);
-        Specification<Order> spec = Specification.where(
-                        OrderSpecifications.hasStatusIn(List.of(OrderStatus.REFUND_REQUESTED)))
-                .and((root, _, cb) -> cb.lessThan(root.get("updatedAt"), cutoff));
-
-        List<Order> stuck =
-                orderRepository.findAll(spec, PageRequest.of(0, batchSize)).getContent();
-        for (Order order : stuck) {
-            String logMessage = "order.refund.stuck: orderId={}, stripePaymentIntentId={}";
-            log.warn(logMessage, order.getId(), order.getStripePaymentIntentId());
-        }
-        if (!stuck.isEmpty()) {
-            log.warn("order.refund.stuck.total: count={}", stuck.size());
+    void checkStuckRefundsInternal() {
+        Specification<Order> pending =
+                Specification.where(OrderSpecifications.hasStatusIn(List.of(OrderStatus.REFUND_REQUESTED)));
+        long pendingCount = orderRepository.count(pending);
+        OffsetDateTime oldest = pendingCount == 0
+                ? null
+                : orderRepository
+                        .findAll(
+                                pending,
+                                PageRequest.of(0, 1, Sort.by("updatedAt").ascending()))
+                        .stream()
+                        .findFirst()
+                        .map(Order::getUpdatedAt)
+                        .orElse(null);
+        refundBacklogMetrics.record(pendingCount, oldest);
+        if (oldest != null && oldest.isBefore(OffsetDateTime.now().minusHours(4))) {
+            log.warn("order.refund.stuck.total: pendingCount={}, oldestUpdatedAt={}", pendingCount, oldest);
         }
     }
 

@@ -17,7 +17,8 @@ class SentryJobMonitorTest {
     @Test
     @DisplayName("runs job when Sentry is disabled")
     void runsJobWhenSentryDisabled() {
-        SentryJobMonitor monitor = new SentryJobMonitor();
+        SentryJobMonitor monitor = new SentryJobMonitor(new com.zufar.icedlatte.common.monitoring.JobExecutionMetrics(
+                new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
         ReflectionTestUtils.setField(monitor, "sentryEnabled", false);
         AtomicBoolean executed = new AtomicBoolean(false);
 
@@ -29,7 +30,8 @@ class SentryJobMonitorTest {
     @Test
     @DisplayName("propagates job failures when Sentry is disabled")
     void propagatesJobFailuresWhenSentryDisabled() {
-        SentryJobMonitor monitor = new SentryJobMonitor();
+        SentryJobMonitor monitor = new SentryJobMonitor(new com.zufar.icedlatte.common.monitoring.JobExecutionMetrics(
+                new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
         ReflectionTestUtils.setField(monitor, "sentryEnabled", false);
         RuntimeException exception = new RuntimeException("job failed");
 
@@ -42,7 +44,8 @@ class SentryJobMonitorTest {
     @Test
     @DisplayName("converts Spring six-field cron to Sentry five-field crontab")
     void convertsSpringCronToSentryCrontab() {
-        SentryJobMonitor monitor = new SentryJobMonitor();
+        SentryJobMonitor monitor = new SentryJobMonitor(new com.zufar.icedlatte.common.monitoring.JobExecutionMetrics(
+                new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
 
         assertThat(monitor.toSentryCrontab("0 0/5 * * * *")).isEqualTo("0/5 * * * *");
         assertThat(monitor.toSentryCrontab("*/10 * * * * *")).isEqualTo("*/10 * * * * *");
@@ -51,7 +54,8 @@ class SentryJobMonitorTest {
     @Test
     @DisplayName("trims surrounding whitespace from cron expressions before returning them")
     void trimsSurroundingWhitespaceFromCronExpressions() {
-        SentryJobMonitor monitor = new SentryJobMonitor();
+        SentryJobMonitor monitor = new SentryJobMonitor(new com.zufar.icedlatte.common.monitoring.JobExecutionMetrics(
+                new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
 
         assertThat(monitor.toSentryCrontab("  */10 * * * * *  ")).isEqualTo("*/10 * * * * *");
         assertThat(monitor.toSentryCrontab("  0 0/5 * * * *  ")).isEqualTo("0/5 * * * *");
@@ -60,7 +64,8 @@ class SentryJobMonitorTest {
     @Test
     @DisplayName("builds fixed-delay monitor config in minutes")
     void buildsFixedDelayMonitorConfig() {
-        SentryJobMonitor monitor = new SentryJobMonitor();
+        SentryJobMonitor monitor = new SentryJobMonitor(new com.zufar.icedlatte.common.monitoring.JobExecutionMetrics(
+                new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
 
         var config = monitor.fixedDelayConfig(3_600_000);
 
@@ -72,7 +77,8 @@ class SentryJobMonitorTest {
     @Test
     @DisplayName("keeps a minimum check-in margin for short fixed-delay jobs")
     void keepsMinimumCheckinMarginForShortFixedDelayJobs() {
-        SentryJobMonitor monitor = new SentryJobMonitor();
+        SentryJobMonitor monitor = new SentryJobMonitor(new com.zufar.icedlatte.common.monitoring.JobExecutionMetrics(
+                new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
 
         var config = monitor.fixedDelayConfig(5_000);
 
