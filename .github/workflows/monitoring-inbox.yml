@@ -1,0 +1,52 @@
+name: Monitoring inbox
+on:
+  workflow_run:
+    workflows: ['CI', 'Build deps base image', 'Architecture Governance', 'Stale', 'CD']
+    types: [completed]
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Record workflow evidence
+        env:
+          INBOX_URL: https://vault-monitoring-watchdog.sunagatov-vault.workers.dev
+        run: |
+          python3 - <<'PYCODE'
+          import json, os, urllib.request, urllib.parse
+          from datetime import datetime, timezone
+          from pathlib import Path
+          event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+          run = event['workflow_run']
+          conclusion = run.get('conclusion') or 'unknown'
+          state = ('SUCCESS' if conclusion == 'success' else 'CANCELLED' if conclusion in ('cancelled', 'skipped', 'neutral') else 'FIRING')
+          repo = event['repository']['full_name']
+          identity = f"github:{repo}:{run['id']}:{run.get('run_attempt', 1)}"
+          branch = run.get('head_branch') or 'unknown'
+          body = {'event_id': identity + ':' + conclusion, 'incident_id': f"github:{repo}:{run['name']}:{branch}",
+                  'project': repo.split('/')[-1], 'source': 'github', 'state': state,
+                  'severity': 'warning' if state == 'FIRING' else 'info',
+                  'occurred_at_utc': run.get('updated_at') or datetime.now(timezone.utc).isoformat().replace('+00:00','Z'),
+                  'title': f"{repo.split('/')[-1]} — {run['name']}: {conclusion}",
+                  'details': f"Workflow: {run['name']}\nBranch: {branch}\nResult: {conclusion}",
+                  'source_url': run['html_url'],
+                  'evidence': {'workflow': run['name'], 'branch': branch, 'sha': run['head_sha'],
+                               'run_id': str(run['id']), 'run_attempt': run.get('run_attempt', 1), 'conclusion': conclusion}}
+          url = os.environ['INBOX_URL']
+          if not url.startswith('https://'):
+              raise SystemExit('MONITORING_INGEST_NOT_CONFIGURED')
+          identity_url = os.environ['ACTIONS_ID_TOKEN_REQUEST_URL'] + '&audience=' + urllib.parse.quote(url, safe='')
+          identity_request = urllib.request.Request(identity_url, headers={'Authorization': 'Bearer ' + os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+          with urllib.request.urlopen(identity_request, timeout=15) as response: token = json.load(response)['value']
+          request = urllib.request.Request(url.rstrip('/') + '/events', data=json.dumps(body).encode(),
+                    headers={'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json', 'User-Agent': 'Vault-Monitoring/1.0'}, method='POST')
+          try:
+              with urllib.request.urlopen(request, timeout=20) as response:
+                  if response.status != 202: raise ValueError()
+          except Exception:
+              raise SystemExit('MONITORING_EVENT_NOT_CONFIRMED; inspect this publisher run before retrying') from None
+          print('Workflow evidence queued; no Telegram message sent by CI.')
+          PYCODE

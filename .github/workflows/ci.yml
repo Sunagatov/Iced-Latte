@@ -53,39 +53,6 @@ jobs:
             -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml \
             --no-transfer-progress
 
-      - name: Notify Telegram on success
-        if: success()
-        env:
-          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          BRANCH: ${{ github.ref_name }}
-          ACTOR: ${{ github.actor }}
-          SHA: ${{ github.sha }}
-          REPO: ${{ github.repository }}
-          MSG: ${{ github.event.pull_request.title || github.event.head_commit.message }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          curl -s -X POST https://api.telegram.org/bot${BOT_TOKEN}/sendMessage \
-            -d chat_id=${CHAT_ID} \
-            -d text="[OK] CI: Build/Test passed%0ARepo: ${REPO}%0ABranch: ${BRANCH}%0ASha: ${SHA:0:7}%0ABy: ${ACTOR}%0AMsg: ${MSG}%0A${RUN_URL}"
-
-      - name: Notify Telegram on failure
-        if: failure()
-        env:
-          FAILED_STAGE: ${{ steps.build.outcome == 'failure' && 'Build/tests' || steps.coverage.outcome == 'failure' && 'Coverage upload' || steps.sonar.outcome == 'failure' && 'SonarCloud analysis' || 'Build setup' }}
-          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          BRANCH: ${{ github.ref_name }}
-          ACTOR: ${{ github.actor }}
-          SHA: ${{ github.sha }}
-          REPO: ${{ github.repository }}
-          MSG: ${{ github.event.pull_request.title || github.event.head_commit.message }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          curl -s -X POST https://api.telegram.org/bot${BOT_TOKEN}/sendMessage \
-            -d chat_id=${CHAT_ID} \
-            -d text="[FAIL] CI: ${FAILED_STAGE} failed%0ARepo: ${REPO}%0ABranch: ${BRANCH}%0ASha: ${SHA:0:7}%0ABy: ${ACTOR}%0AMsg: ${MSG}%0A${RUN_URL}"
-
   owasp:
     name: OWASP Dependency Check
     runs-on: ubuntu-latest
@@ -153,38 +120,6 @@ jobs:
             --no-transfer-progress
           echo "status=clean" >> $GITHUB_OUTPUT
 
-      - name: Notify Telegram on success
-        if: success()
-        env:
-          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          BRANCH: ${{ github.ref_name }}
-          ACTOR: ${{ github.actor }}
-          SHA: ${{ github.sha }}
-          REPO: ${{ github.repository }}
-          MSG: ${{ github.event.pull_request.title || github.event.head_commit.message }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          curl -s -X POST https://api.telegram.org/bot${BOT_TOKEN}/sendMessage \
-            -d chat_id=${CHAT_ID} \
-            -d text="[OK] OWASP: No vulnerabilities found%0ARepo: ${REPO}%0ABranch: ${BRANCH}%0ASha: ${SHA:0:7}%0ABy: ${ACTOR}%0AMsg: ${MSG}%0A${RUN_URL}"
-
-      - name: Notify Telegram on failure
-        if: failure()
-        env:
-          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          BRANCH: ${{ github.ref_name }}
-          ACTOR: ${{ github.actor }}
-          SHA: ${{ github.sha }}
-          REPO: ${{ github.repository }}
-          MSG: ${{ github.event.pull_request.title || github.event.head_commit.message }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          curl -s -X POST https://api.telegram.org/bot${BOT_TOKEN}/sendMessage \
-            -d chat_id=${CHAT_ID} \
-            -d text="[ALERT] OWASP check failed%0ARepo: ${REPO}%0ABranch: ${BRANCH}%0ASha: ${SHA:0:7}%0ABy: ${ACTOR}%0AMsg: ${MSG}%0A${RUN_URL}"
-
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@v7
@@ -232,34 +167,3 @@ jobs:
           done
           exit $BREAKING
 
-      - name: Notify Telegram on success
-        if: success()
-        env:
-          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          BRANCH: ${{ github.ref_name }}
-          ACTOR: ${{ github.actor }}
-          SHA: ${{ github.sha }}
-          REPO: ${{ github.repository }}
-          MSG: ${{ github.event.pull_request.title || github.event.head_commit.message }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          curl -s -X POST https://api.telegram.org/bot${BOT_TOKEN}/sendMessage \
-            -d chat_id=${CHAT_ID} \
-            -d text="[OK] CI: No breaking API changes%0ARepo: ${REPO}%0ABranch: ${BRANCH}%0ASha: ${SHA:0:7}%0ABy: ${ACTOR}%0AMsg: ${MSG}%0A${RUN_URL}"
-
-      - name: Notify Telegram on failure
-        if: failure()
-        env:
-          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          BRANCH: ${{ github.ref_name }}
-          ACTOR: ${{ github.actor }}
-          SHA: ${{ github.sha }}
-          REPO: ${{ github.repository }}
-          MSG: ${{ github.event.pull_request.title || github.event.head_commit.message }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          curl -s -X POST https://api.telegram.org/bot${BOT_TOKEN}/sendMessage \
-            -d chat_id=${CHAT_ID} \
-            -d text="[FAIL] CI: Breaking API change detected%0ARepo: ${REPO}%0ABranch: ${BRANCH}%0ASha: ${SHA:0:7}%0ABy: ${ACTOR}%0AMsg: ${MSG}%0A${RUN_URL}"

@@ -15,3 +15,12 @@ An empty successful scan clears both count and age. A batch size is not a total.
 Monitoring uses read-only queries and never issues a refund or changes an order
 or payment status. Console request logs include trace/span/correlation IDs for
 investigation; private account/session/payment identifiers are not metric labels.
+
+## CI notification evidence
+
+Completed CI/CD workflows publish structured evidence through
+`.github/workflows/monitoring-inbox.yml`, authenticated with short-lived GitHub
+workload identity. No Telegram or Google credential is installed in this repo.
+Routine successful checks and deployments do not send direct Telegram messages;
+operational notification selection happens in the owner's monitoring workflow.
+This changes notification delivery only, not build/test/deployment eligibility.
