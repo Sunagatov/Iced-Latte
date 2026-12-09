@@ -16,7 +16,7 @@ jobs:
           INBOX_URL: https://vault-monitoring-watchdog.sunagatov-vault.workers.dev
         run: |
           python3 - <<'PYCODE'
-          import json, os, urllib.request, urllib.parse
+          import json, os, time, urllib.request, urllib.parse
           from datetime import datetime, timezone
           from pathlib import Path
           event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
@@ -43,10 +43,22 @@ jobs:
           with urllib.request.urlopen(identity_request, timeout=15) as response: token = json.load(response)['value']
           request = urllib.request.Request(url.rstrip('/') + '/events', data=json.dumps(body).encode(),
                     headers={'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json', 'User-Agent': 'Vault-Monitoring/1.0'}, method='POST')
-          try:
-              with urllib.request.urlopen(request, timeout=20) as response:
-                  if response.status != 202: raise ValueError()
-          except Exception:
-              raise SystemExit('MONITORING_EVENT_NOT_CONFIRMED; inspect this publisher run before retrying') from None
+          # The ingress is idempotent by event_id. Retry this same evidence,
+          # never a Telegram send or a newly generated identity.
+          confirmed = False
+          reason = 'transport'
+          for attempt in range(3):
+              try:
+                  with urllib.request.urlopen(request, timeout=20) as response:
+                      confirmed = response.status == 202
+                  if confirmed: break
+              except urllib.error.HTTPError as error:
+                  reason = 'HTTP ' + str(error.code)
+                  if error.code in (400, 403): break
+              except Exception:
+                  reason = 'transport'
+              if attempt < 2: time.sleep(attempt + 1)
+          if not confirmed:
+              raise SystemExit('MONITORING_EVENT_NOT_CONFIRMED ' + reason) from None
           print('Workflow evidence queued; no Telegram message sent by CI.')
           PYCODE
