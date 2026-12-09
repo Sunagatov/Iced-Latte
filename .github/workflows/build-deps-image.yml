@@ -29,4 +29,3 @@ jobs:
           file: .github/docker/Dockerfile.deps
           push: true
           tags: zufarexplainedit/iced-latte-deps:latest
-
