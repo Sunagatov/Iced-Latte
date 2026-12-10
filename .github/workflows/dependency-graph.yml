@@ -1,0 +1,41 @@
+name: Maven dependency graph
+
+on:
+  push:
+    branches: [development]
+    paths:
+      - pom.xml
+      - .github/workflows/dependency-graph.yml
+      - .github/scripts/check-dependency-manifests.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Refresh and verify Maven manifests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Replace the legacy Maven snapshot with repository-relative paths
+        uses: advanced-security/maven-dependency-submission-action@b275d12641ac2d2108b2cbb7598b154ad2f2cee8 # v5
+        with:
+          directory: .
+          ignore-maven-wrapper: true
+          # Match the old submission identity so it is replaced, not added beside it.
+          detector-name: maven-dependency-tree-action
+          detector-url: https://github.com/advanced-security/maven-dependency-tree-action
+          correlator: build
+      - name: Verify the actual dependency graph
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/check-dependency-manifests.py

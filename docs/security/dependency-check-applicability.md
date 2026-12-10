@@ -41,3 +41,17 @@ Swagger configuration, rendering plugins, bundle bytes or versions change.
 Other DOMPurify findings, other dependencies and the CVSS 7 failure threshold
 remain enabled. OpenTelemetry's generic CPE warnings are not covered by these
 two rules and must be evaluated separately if they become release-blocking.
+
+## Repository-relative Maven dependency submissions
+
+The removed 2023 Java CI workflow used a dependency-submission action that stored
+`/home/runner/work/Online-Store/Online-Store/pom.xml`. Dependabot subsequently
+tried to resolve that obsolete absolute path, although its configured directory
+was correctly `/`. The dedicated Maven dependency graph workflow now uses the
+updated pinned action and directory `.`. It retains the historical detector name
+`maven-dependency-tree-action` and correlator `build`, replacing that snapshot
+rather than adding a second producer identity. Its final step reads the actual
+paginated dependency graph and rejects missing `pom.xml` or absolute paths.
+The workflow uses its own repository-scoped token; no persistent personal token
+is needed. Successful submission alone is not proof that a subsequent Dependabot
+security-update run succeeded; verify that run separately.
