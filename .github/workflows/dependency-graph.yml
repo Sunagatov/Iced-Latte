@@ -33,6 +33,7 @@ jobs:
           ignore-maven-wrapper: true
           # Match the old submission identity so it is replaced, not added beside it.
           detector-name: maven-dependency-tree-action
+          detector-version: 5.0.0
           detector-url: https://github.com/advanced-security/maven-dependency-tree-action
           correlator: build
       - name: Verify the actual dependency graph
