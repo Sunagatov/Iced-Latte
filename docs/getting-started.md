@@ -477,3 +477,11 @@ API docs:
 - 👤 **Personal Telegram:** [@lucky_1uck](https://web.telegram.org/k/#@lucky_1uck)
 - 📧 **Email:** [zufar.sunagatov@gmail.com](mailto:zufar.sunagatov@gmail.com)
 - 🐛 **Issues:** [GitHub Issues](https://github.com/Sunagatov/Iced-Latte/issues)
+
+Stripe integration runs in test mode. When enabled, the application accepts
+`sk_test_` or `rk_test_` API credentials and requires a webhook signing secret;
+live or placeholder API keys fail startup. Configure the test-account webhook
+for checkout completion, asynchronous payment failure, checkout expiry and
+`charge.refunded`, using the API version required by the pinned Stripe Java SDK.
+An accepted refund request in the application is not provider confirmation: a
+full provider refund and its verified webhook must complete the state transition.

@@ -18,6 +18,10 @@ public record StripeProperties(
         if (enabled && !StringUtils.hasText(secretKey)) {
             throw new IllegalStateException("stripe.secret-key must be configured when stripe.enabled=true.");
         }
+        if (enabled && !(secretKey.startsWith("sk_test_") || secretKey.startsWith("rk_test_"))) {
+            throw new IllegalStateException(
+                    "Stripe requires a test-mode API key; live and placeholder keys are rejected.");
+        }
         if (enabled && !StringUtils.hasText(webhookSecret)) {
             throw new IllegalStateException("stripe.webhook-secret must be configured when stripe.enabled=true.");
         }
