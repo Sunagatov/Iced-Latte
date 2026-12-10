@@ -18,7 +18,7 @@ info:
 servers:
   - url: "http://localhost:8083"
     description: "Local development server"
-  - url: "https://iced-latte.uk/backend"
+  - url: "https://api.iced-latte.uk"
     description: "Production server"
 
 security:
@@ -137,7 +137,7 @@ paths:
         content:
           application/json:
             schema:
-              type: "string"
+              $ref: "#/components/schemas/StripeWebhookPayload"
       responses:
         "200":
           description: "Webhook accepted"
@@ -156,6 +156,13 @@ components:
       bearerFormat: JWT
 
   schemas:
+    StripeWebhookPayload:
+      type: object
+      description: >
+        Stripe event JSON object. The server consumes the unchanged raw request
+        bytes for signature verification; it must never parse and reserialize
+        the body before verifying Stripe-Signature.
+      additionalProperties: true
     CreateCheckoutRequestDto:
       type: "object"
       description: "Checkout request with recipient and delivery address."

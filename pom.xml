@@ -858,6 +858,10 @@
                             <modelPackage>${openapi-package-with-dto}</modelPackage>
                             <generateApiTests>false</generateApiTests>
                             <generateModelTests>false</generateModelTests>
+                            <!-- Keep exact JSON bytes for Stripe HMAC verification. -->
+                            <schemaMappings>
+                                <schemaMapping>StripeWebhookPayload=java.lang.String</schemaMapping>
+                            </schemaMappings>
                             <configOptions>
                                 <useJakartaEe>true</useJakartaEe>
                                 <interfaceOnly>true</interfaceOnly>

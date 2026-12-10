@@ -485,3 +485,9 @@ for checkout completion, asynchronous payment failure, checkout expiry and
 `charge.refunded`, using the API version required by the pinned Stripe Java SDK.
 An accepted refund request in the application is not provider confirmation: a
 full provider refund and its verified webhook must complete the state transition.
+
+Stripe webhook requests contain a JSON object, not a JSON-encoded string.
+The OpenAPI `StripeWebhookPayload` describes that object. Its generator mapping
+to `java.lang.String` deliberately preserves the raw bytes at the Spring boundary:
+parsing and reserializing JSON before HMAC verification would invalidate Stripe's
+signature. Keep this distinction when exporting schemas to an API gateway.
