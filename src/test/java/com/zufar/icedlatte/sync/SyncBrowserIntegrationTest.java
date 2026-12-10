@@ -32,6 +32,9 @@ import com.zufar.icedlatte.test.config.AuthenticatedUserIntegrationSupport;
         })
 class SyncBrowserIntegrationTest extends AuthenticatedUserIntegrationSupport {
     @Autowired
+    io.micrometer.core.instrument.MeterRegistry meterRegistry;
+
+    @Autowired
     ObjectMapper mapper;
 
     @Test
@@ -45,6 +48,21 @@ class SyncBrowserIntegrationTest extends AuthenticatedUserIntegrationSupport {
                         HttpResponse.BodyHandlers.ofString());
         assertThat(readiness.statusCode()).isEqualTo(200);
         assertThat(readiness.body()).contains("\"status\":\"UP\"");
+        assertThat(catalogRequestCount()).isZero();
+        // A marked request after readiness is still measured: the header cannot hide live traffic.
+        var catalog = HttpClient.newHttpClient()
+                .send(
+                        HttpRequest.newBuilder(
+                                        URI.create("http://127.0.0.1:" + port + "/api/v1/products?page=0&size=1"))
+                                .timeout(Duration.ofSeconds(5))
+                                .header("X-Iced-Latte-Readiness-Warmup", "true")
+                                .GET()
+                                .build(),
+                        HttpResponse.BodyHandlers.discarding());
+        assertThat(catalog.statusCode()).isEqualTo(200);
+        org.awaitility.Awaitility.await()
+                .atMost(Duration.ofSeconds(5))
+                .untilAsserted(() -> assertThat(catalogRequestCount()).isEqualTo(1));
         // Private image bytes remain local, while uploads and profile revisions
         // still traverse the real proxy, application and database.
         var avatarObjects = new java.util.concurrent.ConcurrentHashMap<String, byte[]>();
@@ -187,6 +205,12 @@ class SyncBrowserIntegrationTest extends AuthenticatedUserIntegrationSupport {
                 Files.write(generatedTypes, originalTypes);
             }
         }
+    }
+
+    private long catalogRequestCount() {
+        return meterRegistry.find("http.server.requests").tag("uri", "/api/v1/products").timers().stream()
+                .mapToLong(io.micrometer.core.instrument.Timer::count)
+                .sum();
     }
 
     private static void stop(Process process) {

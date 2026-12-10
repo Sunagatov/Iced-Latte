@@ -37,6 +37,12 @@ client errors fail immediately; exhaustion prevents readiness.
 Boot publishes ACCEPTING_TRAFFIC only after runners finish. The production
 readiness group includes both `readinessState` and `db`; liveness remains separate.
 This warms MVC/security/catalog paths without authentication or customer writes.
+Warmup reads carry a dedicated header. A server observation predicate excludes
+only marked 127.0.0.1 requests while readiness is REFUSING_TRAFFIC, so startup
+compilation does not enter customer HTTP latency/error histograms. Proxy requests
+and all requests after readiness remain observed, even with that header. The
+full-stack test verifies an empty catalog timer after warmup and a recorded
+marked catalog request after readiness.
 Disable only the warmup with `readiness.warmup.enabled=false` if required for an
 isolated environment; deployment still needs health and functional smoke checks.
 

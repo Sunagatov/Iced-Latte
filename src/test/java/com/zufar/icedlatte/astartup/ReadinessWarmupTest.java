@@ -20,6 +20,8 @@ class ReadinessWarmupTest {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
             assertThat(exchange.getRequestHeaders().getFirst("Authorization")).isNull();
+            assertThat(exchange.getRequestHeaders().getFirst("X-Iced-Latte-Readiness-Warmup"))
+                    .isEqualTo("true");
             requests.add(exchange.getRequestMethod() + " " + exchange.getRequestURI());
             exchange.sendResponseHeaders(200, -1);
             exchange.close();

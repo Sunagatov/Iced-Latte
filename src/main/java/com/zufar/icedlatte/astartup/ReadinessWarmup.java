@@ -14,6 +14,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
+import com.zufar.icedlatte.common.monitoring.ReadinessObservationConfiguration;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -37,6 +39,7 @@ public class ReadinessWarmup implements ApplicationRunner {
             for (String path : PATHS) {
                 var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
                         .timeout(Duration.ofSeconds(20))
+                        .header(ReadinessObservationConfiguration.WARMUP_HEADER, "true")
                         .GET()
                         .build();
                 warm(client, request);
