@@ -83,7 +83,9 @@ spring:
       minimum-idle: 1
       maximum-pool-size: 5
       # How long to wait for a free connection before throwing an exception (ms).
-      connection-timeout: 20000
+      connection-timeout: ${DATASOURCE_CONNECTION_TIMEOUT_MS:3000}
+      # Validation and acquisition must fail before the external 10-second probe.
+      validation-timeout: ${DATASOURCE_VALIDATION_TIMEOUT_MS:1000}
       # 0 = never evict idle connections (pool stays at minimum-idle size).
       idle-timeout: 0
       # Force-close connections after this time to avoid stale/broken connections (ms).

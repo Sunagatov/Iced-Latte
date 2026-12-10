@@ -11,6 +11,9 @@
 # SPRING CORE — production hardening
 # ─────────────────────────────────────────────────────────────────────────────
 spring:
+  mvc:
+    servlet:
+      load-on-startup: 1
   main:
     # Disable lazy init in prod — all beans are created at startup so
     # misconfigurations fail fast during deployment, not on first request.
@@ -21,6 +24,11 @@ spring:
   jpa:
     # Never print SQL in production logs (noise + potential data leak).
     show-sql: false
+
+# Exercise the anonymous read path before Spring publishes ACCEPTING_TRAFFIC.
+readiness:
+  warmup:
+    enabled: true
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -45,6 +53,11 @@ sentry:
   profiles-sample-rate: 0.25
 
 management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,db
   tracing:
     sampling:
       # Trace 100% of requests (low-traffic project, full visibility).

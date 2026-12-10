@@ -18,18 +18,33 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.TestPropertySource;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zufar.icedlatte.test.config.AuthenticatedUserIntegrationSupport;
 
 /** Actual browser -> Next proxy -> Spring -> disposable PostgreSQL. External mail/storage stay mocked. */
 @EnabledIfSystemProperty(named = "sync.browser", matches = "true")
+@TestPropertySource(
+        properties = {
+            "readiness.warmup.enabled=true",
+            "management.endpoint.health.group.readiness.include=readinessState,db"
+        })
 class SyncBrowserIntegrationTest extends AuthenticatedUserIntegrationSupport {
     @Autowired
     ObjectMapper mapper;
 
     @Test
     void realFrontendAndBackendRecoverLostResponsesAndConflicts() throws Exception {
+        var readiness = HttpClient.newHttpClient()
+                .send(
+                        HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/readyz"))
+                                .timeout(Duration.ofSeconds(5))
+                                .GET()
+                                .build(),
+                        HttpResponse.BodyHandlers.ofString());
+        assertThat(readiness.statusCode()).isEqualTo(200);
+        assertThat(readiness.body()).contains("\"status\":\"UP\"");
         // Private image bytes remain local, while uploads and profile revisions
         // still traverse the real proxy, application and database.
         var avatarObjects = new java.util.concurrent.ConcurrentHashMap<String, byte[]>();

@@ -16,6 +16,31 @@ Monitoring uses read-only queries and never issues a refund or changes an order
 or payment status. Console request logs include trace/span/correlation IDs for
 investigation; private account/session/payment identifiers are not metric labels.
 
+## Bounded database health and startup readiness
+
+The `dbHealthIndicator` borrows one main-pool connection and calls `isValid(2)`.
+It reports DOWN on acquisition/validation failure without returning driver details.
+The default Boot JDBC indicator calls `isValid(0)`, which can wait indefinitely;
+the replacement avoids that unbounded probe. Main-pool acquisition defaults to
+three seconds and internal Hikari validation to one second. Operators may override
+`DATASOURCE_CONNECTION_TIMEOUT_MS` and `DATASOURCE_VALIDATION_TIMEOUT_MS`; keep the
+combined failure path below the external probe timeout. No connection lifetime
+or provider policy is inferred from one closed-connection warning.
+
+Production eagerly initializes the DispatcherServlet and enables a startup runner
+that performs three anonymous loopback catalog GETs (one product, brands, sellers).
+Each request has a ten-second deadline and rejects redirects/non-200 responses.
+Boot publishes ACCEPTING_TRAFFIC only after runners finish. The production
+readiness group includes both `readinessState` and `db`; liveness remains separate.
+This warms MVC/security/catalog paths without authentication or customer writes.
+Disable only the warmup with `readiness.warmup.enabled=false` if required for an
+isolated environment; deployment still needs health and functional smoke checks.
+
+The full-stack browser regression explicitly enables this runner and verifies
+anonymous `/readyz` before exercising account/catalog recovery flows. The focused
+database integration check exhausts a disposable real PostgreSQL/Hikari pool,
+requires DOWN within six seconds, then verifies recovery after releasing a slot.
+
 ## CI notification evidence
 
 Completed CI/CD workflows publish structured evidence through
