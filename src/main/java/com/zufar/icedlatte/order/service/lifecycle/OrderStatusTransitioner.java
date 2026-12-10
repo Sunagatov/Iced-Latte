@@ -90,6 +90,9 @@ public class OrderStatusTransitioner {
         OrderStatus newStatus = resolveTransition(oldStatus, event);
 
         order.setStatus(newStatus);
+        if (newStatus == REFUNDED && order.getRefundedAt() == null) {
+            order.setRefundedAt(OffsetDateTime.now());
+        }
         Order saved = orderRepository.save(order);
 
         String logMessage = "order.status.transitioned: orderId={}, from={}, to={}, event={}, actor={}";

@@ -178,4 +178,20 @@ class OrderStatusTransitionerTest {
         verify(eventPublisher).publishEvent(captor.capture());
         assertThat(captor.getValue().reason()).isEqualTo("Unpaid order expired");
     }
+
+    @Test
+    void confirmedRefundRecordsTimeWithoutReplacingAnExistingProviderTimestamp() {
+        UUID id = UUID.randomUUID();
+        Order order =
+                Order.builder().id(id).status(OrderStatus.REFUND_REQUESTED).build();
+        when(orderRepository.findById(id)).thenReturn(Optional.of(order));
+        when(orderRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        OffsetDateTime before = OffsetDateTime.now();
+        transitioner.transition(id, OrderEvent.REFUND_CONFIRMED, null);
+        assertThat(order.getRefundedAt()).isBetween(before, OffsetDateTime.now());
+        OffsetDateTime verified = order.getRefundedAt();
+        order.setStatus(OrderStatus.REFUND_REQUESTED);
+        transitioner.transition(id, OrderEvent.REFUND_CONFIRMED, null);
+        assertThat(order.getRefundedAt()).isEqualTo(verified);
+    }
 }

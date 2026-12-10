@@ -491,3 +491,7 @@ The OpenAPI `StripeWebhookPayload` describes that object. Its generator mapping
 to `java.lang.String` deliberately preserves the raw bytes at the Spring boundary:
 parsing and reserializing JSON before HMAC verification would invalidate Stripe's
 signature. Keep this distinction when exporting schemas to an API gateway.
+
+A confirmed refund also records the order's refund timestamp. A timestamp already
+supplied from verified provider evidence is retained; an ordinary request for a
+refund does not create a refund timestamp or imply provider success.
