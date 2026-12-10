@@ -22,14 +22,14 @@ class RefundBacklogMetricsTest {
         var metrics = new RefundBacklogMetrics(registry);
         OffsetDateTime oldest =
                 OffsetDateTime.ofInstant(Instant.ofEpochSecond(clock.wallTime() / 1000 - 7200), ZoneOffset.UTC);
-        metrics.record(151, oldest);
+        metrics.updateSnapshot(151, oldest);
         assertThat(registry.get("order.refunds.pending").gauge().value()).isEqualTo(151);
         clock.add(Duration.ofMinutes(1));
         assertThat(registry.get("order.refunds.oldest.age.seconds").gauge().value())
                 .isEqualTo(7260);
-        assertThatThrownBy(() -> metrics.record(2, null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> metrics.updateSnapshot(2, null)).isInstanceOf(IllegalArgumentException.class);
         assertThat(registry.get("order.refunds.pending").gauge().value()).isEqualTo(151);
-        metrics.record(0, null);
+        metrics.updateSnapshot(0, null);
         assertThat(registry.get("order.refunds.pending").gauge().value()).isZero();
         assertThat(registry.get("order.refunds.oldest.age.seconds").gauge().value())
                 .isZero();

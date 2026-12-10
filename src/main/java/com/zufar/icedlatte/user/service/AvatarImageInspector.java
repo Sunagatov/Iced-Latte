@@ -91,7 +91,7 @@ public class AvatarImageInspector {
         }
         String chunkType = webpChunkType(bytes);
         return switch (chunkType) {
-            case "VP8X" -> dimensions(littleEndian24(bytes, 24) + 1, littleEndian24(bytes, 27) + 1);
+            case "VP8X" -> dimensions(littleEndian24(bytes, 24) + 1L, littleEndian24(bytes, 27) + 1L);
             case "VP8L" -> webpLosslessDimensions(bytes);
             case "VP8 " -> webpLossyDimensions(bytes);
             default -> Optional.empty();

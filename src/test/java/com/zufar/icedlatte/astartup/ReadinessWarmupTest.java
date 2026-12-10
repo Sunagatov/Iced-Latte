@@ -48,12 +48,31 @@ class ReadinessWarmupTest {
             });
             server.start();
             try {
-                assertThatThrownBy(() -> runner(server).run(new DefaultApplicationArguments()))
+                var warmup = runner(server);
+                var arguments = new DefaultApplicationArguments();
+                assertThatThrownBy(() -> warmup.run(arguments))
                         .isInstanceOf(IllegalStateException.class)
                         .hasMessageContaining("HTTP " + status);
             } finally {
                 server.stop(0);
             }
+        }
+    }
+
+    @Test
+    void transientServerFailureIsRetriedBeforeReadiness() throws Exception {
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            exchange.sendResponseHeaders(calls.incrementAndGet() == 1 ? 503 : 200, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            runner(server).run(new DefaultApplicationArguments());
+            assertThat(calls.get()).isEqualTo(4);
+        } finally {
+            server.stop(0);
         }
     }
 

@@ -65,6 +65,7 @@ public class OrderStatusTransitioner {
     private final ApplicationEventPublisher eventPublisher;
     private final OrderDtoConverter orderDtoConverter;
 
+    @Transactional
     public Order transition(UUID orderId, OrderEvent event, UUID actorId) {
         return transition(orderId, event, actorId, null);
     }

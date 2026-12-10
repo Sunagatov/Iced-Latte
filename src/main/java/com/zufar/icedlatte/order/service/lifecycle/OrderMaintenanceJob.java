@@ -7,8 +7,8 @@ import jakarta.annotation.PostConstruct;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -92,20 +92,16 @@ public class OrderMaintenanceJob {
     }
 
     void checkStuckRefundsInternal() {
-        Specification<Order> pending =
-                Specification.where(OrderSpecifications.hasStatusIn(List.of(OrderStatus.REFUND_REQUESTED)));
-        long pendingCount = orderRepository.count(pending);
-        OffsetDateTime oldest = pendingCount == 0
-                ? null
-                : orderRepository
-                        .findAll(
-                                pending,
-                                PageRequest.of(0, 1, Sort.by("updatedAt").ascending()))
-                        .stream()
-                        .findFirst()
-                        .map(Order::getUpdatedAt)
-                        .orElse(null);
-        refundBacklogMetrics.record(pendingCount, oldest);
+        // One statement keeps count and age on the same database snapshot during refund callbacks.
+        var snapshot = orderRepository.findRefundBacklogSnapshot(OrderStatus.REFUND_REQUESTED);
+        long pendingCount = snapshot.getPendingCount();
+        OffsetDateTime oldest = snapshot.getOldestUpdatedAt();
+        if (pendingCount > 0 && oldest == null) {
+            // Keep the prior snapshot stale so monitoring can detect incomplete data.
+            log.warn("order.refund.snapshot.incomplete: pendingCount={}", pendingCount);
+            throw new DataRetrievalFailureException("Incomplete refund snapshot");
+        }
+        refundBacklogMetrics.updateSnapshot(pendingCount, oldest);
         if (oldest != null && oldest.isBefore(OffsetDateTime.now().minusHours(4))) {
             log.warn("order.refund.stuck.total: pendingCount={}, oldestUpdatedAt={}", pendingCount, oldest);
         }

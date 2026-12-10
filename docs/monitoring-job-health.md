@@ -6,6 +6,8 @@ The `task` label is a fixed scheduler name; never pass user or order identifiers
 Order maintenance registers its expected tasks at startup, so a never-run task
 has a zero success timestamp rather than an absent success record.
 
+A single aggregate database statement reads count and oldest update from the
+same snapshot, so concurrent refund callbacks cannot split those observations.
 The refund monitor publishes an exact pending-request count, the age of the
 oldest request's last update, and the timestamp of the last complete snapshot.
 Age continues advancing between scans. Failed/incomplete scans preserve the
@@ -29,7 +31,9 @@ or provider policy is inferred from one closed-connection warning.
 
 Production eagerly initializes the DispatcherServlet and enables a startup runner
 that performs three anonymous loopback catalog GETs (one product, brands, sellers).
-Each request has a ten-second deadline and rejects redirects/non-200 responses.
+Each request has a twenty-second deadline, with at most three attempts for network
+failures or server errors while the serving bridge retains traffic. Redirects and
+client errors fail immediately; exhaustion prevents readiness.
 Boot publishes ACCEPTING_TRAFFIC only after runners finish. The production
 readiness group includes both `readinessState` and `db`; liveness remains separate.
 This warms MVC/security/catalog paths without authentication or customer writes.

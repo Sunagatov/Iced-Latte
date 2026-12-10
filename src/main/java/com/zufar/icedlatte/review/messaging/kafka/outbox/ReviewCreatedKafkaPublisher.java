@@ -62,6 +62,9 @@ public class ReviewCreatedKafkaPublisher {
         var events = outboxEventRepository.claimPublishableEvents(
                 properties.outbox().batchSize(), properties.outbox().workerId());
         for (var event : events) {
+            if (Thread.currentThread().isInterrupted()) {
+                break;
+            }
             publish(event);
         }
     }
@@ -87,6 +90,9 @@ public class ReviewCreatedKafkaPublisher {
                     result.getRecordMetadata().partition(),
                     result.getRecordMetadata().offset());
         } catch (Exception e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             outboxEventRepository.markFailed(
                     event.id(), outbox.workerId(), event.attemptCount(), event.maxAttempts(), e);
             sentryHandledExceptionReporter.capture(e, scope -> {

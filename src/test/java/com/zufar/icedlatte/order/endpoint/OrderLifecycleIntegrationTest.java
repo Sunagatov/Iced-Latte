@@ -1,17 +1,63 @@
 package com.zufar.icedlatte.order.endpoint;
 
 import static io.restassured.RestAssured.given;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.*;
+
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.zufar.icedlatte.cart.endpoint.CartEndpoint;
+import com.zufar.icedlatte.openapi.dto.OrderStatus;
+import com.zufar.icedlatte.order.repository.OrderRepository;
 import com.zufar.icedlatte.test.config.AuthenticatedUserIntegrationSupport;
 
 @DisplayName("Order lifecycle integration tests")
 class OrderLifecycleIntegrationTest extends AuthenticatedUserIntegrationSupport {
+
+    @Autowired
+    private OrderRepository orderRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Test
+    void refundSnapshotAggregatesCountAndOldestFromTheSameStatement() {
+        AuthenticatedUser user = registerAndAuthenticateUser();
+        addItemAndCreateOrder(user);
+        String id = given(authenticatedJsonSpec(ORDERS_URL, user.accessToken()))
+                .get()
+                .then()
+                .statusCode(HttpStatus.OK.value())
+                .extract()
+                .jsonPath()
+                .getString("content[0].id");
+        var status = OrderStatus.REFUND_REQUESTED;
+        var before = orderRepository.findRefundBacklogSnapshot(status);
+        var timestamp = OffsetDateTime.now(ZoneOffset.UTC).minusDays(10).truncatedTo(ChronoUnit.MICROS);
+        jdbcTemplate.update(
+                "UPDATE orders SET status = 'REFUND_REQUESTED', updated_at = ? WHERE id = ?",
+                timestamp,
+                UUID.fromString(id));
+        try {
+            var pending = orderRepository.findRefundBacklogSnapshot(status);
+            assertThat(pending.getPendingCount()).isEqualTo(before.getPendingCount() + 1);
+            assertThat(pending.getOldestUpdatedAt()).isNotNull().isBeforeOrEqualTo(timestamp);
+        } finally {
+            jdbcTemplate.update("UPDATE orders SET status = 'REFUNDED' WHERE id = ?", UUID.fromString(id));
+        }
+        var after = orderRepository.findRefundBacklogSnapshot(status);
+        assertThat(after.getPendingCount()).isEqualTo(before.getPendingCount());
+        assertThat(after.getOldestUpdatedAt()).isEqualTo(before.getOldestUpdatedAt());
+    }
 
     private static final String ORDERS_URL = OrderEndpoint.ORDERS_URL;
     private static final String CART_URL = CartEndpoint.CART_URL;

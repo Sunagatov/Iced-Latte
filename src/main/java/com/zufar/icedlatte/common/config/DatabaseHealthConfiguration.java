@@ -22,7 +22,7 @@ public class DatabaseHealthConfiguration {
                         : Health.down()
                                 .withDetail("reason", "validation-failed")
                                 .build();
-            } catch (Exception ex) {
+            } catch (Exception _) {
                 return Health.down()
                         .withDetail("reason", "connection-unavailable")
                         .build();

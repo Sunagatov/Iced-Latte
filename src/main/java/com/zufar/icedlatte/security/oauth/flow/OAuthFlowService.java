@@ -49,6 +49,9 @@ public class OAuthFlowService {
             String codeChallenge,
             HttpServletRequest request,
             HttpServletResponse response) {
+        if (provider == null) {
+            return Optional.empty();
+        }
         var client = oAuthProviderClientRegistry.findClient(provider);
         if (client.isEmpty()) {
             log.warn("auth.oauth.disabled: provider={}", provider.id());
@@ -74,6 +77,9 @@ public class OAuthFlowService {
             HttpServletRequest request,
             HttpServletResponse response) {
 
+        if (provider == null) {
+            return oAuthRedirectService.signInErrorRedirect(PROVIDER_DISABLED_ERROR);
+        }
         if (oAuthProviderClientRegistry.findClient(provider).isEmpty()) {
             oAuthStateCookieService.clear(request, response, provider);
             return oAuthRedirectService.signInErrorRedirect(PROVIDER_DISABLED_ERROR);

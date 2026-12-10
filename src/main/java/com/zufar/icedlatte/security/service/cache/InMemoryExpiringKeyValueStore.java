@@ -53,8 +53,7 @@ public class InMemoryExpiringKeyValueStore implements ExpiringKeyValueStore {
 
     @Override
     public Optional<String> take(String key) {
-        CacheValue value = cache.asMap().remove(key);
-        return value == null ? Optional.empty() : Optional.of(value.value());
+        return Optional.ofNullable(cache.asMap().remove(key)).map(CacheValue::value);
     }
 
     @Override

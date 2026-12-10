@@ -30,7 +30,7 @@ public class RefundBacklogMetrics {
                 .register(registry);
     }
 
-    public void record(long pending, OffsetDateTime oldestUpdatedAt) {
+    public void updateSnapshot(long pending, OffsetDateTime oldestUpdatedAt) {
         if (pending < 0 || (pending > 0 && oldestUpdatedAt == null)) {
             throw new IllegalArgumentException("Incomplete refund snapshot");
         }

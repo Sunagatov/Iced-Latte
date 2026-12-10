@@ -80,6 +80,15 @@ class OAuthFlowServiceTest {
     }
 
     @Test
+    void missingProviderIsDisabledWithoutAccessingProviderState() {
+        assertThat(service.initiate(null, null, null, request, response)).isEmpty();
+        assertThat(service.completeCallback(null, "code", "state", request, response)
+                        .toString())
+                .contains("oauth_disabled");
+        verifyNoInteractions(oAuthProviderClientRegistry, oAuthStateStore, oAuthStateCookieService, oAuthLoginService);
+    }
+
+    @Test
     void initiateStoresAllowedCallbackAndReturnsProviderAuthorizationUri() {
         stubGoogleClient();
         when(oAuthProviderClient.buildAuthorizationUri(anyString()))

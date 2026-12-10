@@ -1,5 +1,6 @@
 package com.zufar.icedlatte.order.repository;
 
+import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -8,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import com.zufar.icedlatte.openapi.dto.OrderStatus;
 import com.zufar.icedlatte.order.entity.Order;
 
 @Repository
@@ -20,4 +22,13 @@ public interface OrderRepository extends JpaRepository<Order, UUID>, JpaSpecific
     Optional<Order> findByIdempotencyKeyAndUserId(String idempotencyKey, UUID userId);
 
     Optional<Order> findByStripePaymentIntentId(String stripePaymentIntentId);
+
+    @Query("select count(o) as pendingCount, min(o.updatedAt) as oldestUpdatedAt from Order o where o.status = :status")
+    RefundBacklogSnapshot findRefundBacklogSnapshot(OrderStatus status);
+
+    interface RefundBacklogSnapshot {
+        long getPendingCount();
+
+        OffsetDateTime getOldestUpdatedAt();
+    }
 }

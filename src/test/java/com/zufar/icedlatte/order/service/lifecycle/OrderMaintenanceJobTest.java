@@ -1,5 +1,6 @@
 package com.zufar.icedlatte.order.service.lifecycle;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -87,13 +89,25 @@ class OrderMaintenanceJobTest {
         var oldestTime = java.time.OffsetDateTime.now().minusDays(2);
         Order oldest = Order.builder().id(UUID.randomUUID()).build();
         oldest.setUpdatedAt(oldestTime);
-        when(orderRepository.count(org.mockito.ArgumentMatchers.<Specification<Order>>any()))
-                .thenReturn(151L);
-        when(orderRepository.findAll(org.mockito.ArgumentMatchers.<Specification<Order>>any(), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(oldest)));
+        var snapshot = org.mockito.Mockito.mock(OrderRepository.RefundBacklogSnapshot.class);
+        when(snapshot.getPendingCount()).thenReturn(151L);
+        when(snapshot.getOldestUpdatedAt()).thenReturn(oldestTime);
+        when(orderRepository.findRefundBacklogSnapshot(com.zufar.icedlatte.openapi.dto.OrderStatus.REFUND_REQUESTED))
+                .thenReturn(snapshot);
         orderMaintenanceJob.checkStuckRefundsInternal();
-        verify(refundBacklogMetrics).record(151, oldestTime);
+        verify(refundBacklogMetrics).updateSnapshot(151, oldestTime);
         verifyNoInteractions(orderStatusTransitioner);
         verify(orderRepository, never()).save(any());
+    }
+
+    @Test
+    void incompleteRefundSnapshotDoesNotReplacePriorMetrics() {
+        var snapshot = org.mockito.Mockito.mock(OrderRepository.RefundBacklogSnapshot.class);
+        when(snapshot.getPendingCount()).thenReturn(1L);
+        when(orderRepository.findRefundBacklogSnapshot(com.zufar.icedlatte.openapi.dto.OrderStatus.REFUND_REQUESTED))
+                .thenReturn(snapshot);
+        assertThatThrownBy(orderMaintenanceJob::checkStuckRefundsInternal)
+                .isInstanceOf(DataRetrievalFailureException.class);
+        verifyNoInteractions(refundBacklogMetrics, orderStatusTransitioner);
     }
 }
