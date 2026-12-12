@@ -91,7 +91,8 @@ public class ShoppingCartService implements CartCheckoutApi {
         Map<UUID, Integer> productsWithQuantity = itemsToAdd.stream()
                 .collect(Collectors.toMap(
                         AddCartItemRequest::productId, AddCartItemRequest::productQuantity, Integer::sum));
-        validateProductsExist(productsWithQuantity.keySet());
+        Set<UUID> productIds = productsWithQuantity.keySet();
+        requireAllProducts(productIds, productCatalogApi.findExistingProductIds(productIds));
         mergeIntoCart(shoppingCart, productsWithQuantity);
         var saved = shoppingCartRepository.saveAndFlush(shoppingCart);
         syncRevisions.changed(userId, "cart");
@@ -157,12 +158,7 @@ public class ShoppingCartService implements CartCheckoutApi {
         }
         Map<UUID, ProductSnapshot> productsById = productCatalogApi.getProductsByIds(productIds).stream()
                 .collect(Collectors.toMap(ProductSnapshot::id, Function.identity()));
-        List<UUID> missingProductIds = productIds.stream()
-                .filter(productId -> !productsById.containsKey(productId))
-                .toList();
-        if (!missingProductIds.isEmpty()) {
-            throw new CartProductNotFoundException(missingProductIds);
-        }
+        requireAllProducts(productIds, productsById.keySet());
         return productsById;
     }
 
@@ -171,8 +167,7 @@ public class ShoppingCartService implements CartCheckoutApi {
         cart.getItems().addAll(createNewItems(productsWithQuantity, cart));
     }
 
-    private void validateProductsExist(Set<UUID> productIds) {
-        Set<UUID> existingProductIds = productCatalogApi.findExistingProductIds(productIds);
+    private static void requireAllProducts(Collection<UUID> productIds, Set<UUID> existingProductIds) {
         List<UUID> missingProductIds = productIds.stream()
                 .filter(productId -> !existingProductIds.contains(productId))
                 .toList();
