@@ -314,7 +314,8 @@ class ProductReviewManagerTest {
 
             assertThatThrownBy(() -> service.create(productId, userId, request))
                     .isInstanceOf(ReviewConflictException.class)
-                    .hasMessageContaining("Creation of the product's review");
+                    .hasMessageContaining("userId = '%s'", userId)
+                    .hasMessageContaining("productId = '%s'", productId);
         }
     }
 

@@ -193,18 +193,6 @@ Before opening a PR:
 
 ---
 
-## ☕ Support the project
-
-If Iced Latte helps you learn or inspires your own projects, you can support its development.
-
-<p>
-  <a href="https://buymeacoffee.com/lucky_1uck">
-    <img src="https://img.shields.io/badge/Support_the_project-FFDD00?style=for-the-badge&amp;logo=buymeacoffee&amp;logoColor=black" alt="Support the project" width="260" height="40">
-  </a>
-</p>
-
----
-
 ## 📄 License
 
 📜 [Iced Latte Personal Evaluation License 2026](LICENSE) — personal local evaluation only.
