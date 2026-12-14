@@ -27,7 +27,7 @@ If you do not agree with these terms, do not submit a contribution.
 
 | I want to... | What to do |
 |---|---|
-| 🟢 Make my first contribution | Pick a [`good first issue`](https://github.com/Sunagatov/Iced-Latte/issues?q=is%3Aopen+label%3A%22good+first+issue%22) and comment "I'm on it" |
+| 🟢 Make my first contribution | Browse [open issues](https://github.com/Sunagatov/Iced-Latte/issues) and agree on the scope with a maintainer |
 | 🐛 Report a bug | [Open an issue](https://github.com/Sunagatov/Iced-Latte/issues/new) with clear observed vs expected behavior |
 | 💡 Suggest a feature | Start a [Discussion](https://github.com/Sunagatov/Iced-Latte/discussions) before implementation |
 | 🔧 Make a larger change | Comment on the issue first so constraints can be clarified |

@@ -1,7 +1,7 @@
 name: Monitoring inbox
 on:
   workflow_run:
-    workflows: ['CI', 'Build deps base image', 'Architecture Governance', 'Stale', 'CD']
+    workflows: ['CI', 'Architecture Governance', 'Stale']
     types: [completed]
 permissions:
   contents: read
