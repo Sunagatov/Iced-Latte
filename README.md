@@ -69,13 +69,13 @@ Iced Latte is a non-profit sandbox project started in 2022 as a private pet proj
 
 ## 📊 Repository Ecosystem
 
-Iced Latte is split into three focused repositories so contributors can work on backend, frontend, or QA independently.
+Use the [feature index](https://github.com/Sunagatov/Iced-Latte-Docs#feature-index) to find the page, API contract or test suite for a feature.
 
 | Repository | What it contains | Best for | Stats |
 |---|---|---|---|
 | 🔧 [Backend](https://github.com/Sunagatov/Iced-Latte) | Java 25, Spring Boot 4, PostgreSQL, Redis, MinIO, Stripe, OpenAPI | Backend engineers, Java learners, API contributors | ![Stars](https://img.shields.io/github/stars/Sunagatov/Iced-Latte?style=flat-square) ![Forks](https://img.shields.io/github/forks/Sunagatov/Iced-Latte?style=flat-square) |
 | 🎨 [Frontend](https://github.com/Sunagatov/Iced-Latte-Frontend) | Customer-facing marketplace web application | Frontend engineers, UI contributors, React learners | ![Stars](https://img.shields.io/github/stars/Sunagatov/Iced-Latte-Frontend?style=flat-square) ![Forks](https://img.shields.io/github/forks/Sunagatov/Iced-Latte-Frontend?style=flat-square) |
-| 🧪 [QA](https://github.com/Sunagatov/Iced-Latte-QA) | Test automation, quality workflows, end-to-end coverage | QA engineers, test automation learners, release-quality contributors | ![Stars](https://img.shields.io/github/stars/Sunagatov/Iced-Latte-QA?style=flat-square) ![Forks](https://img.shields.io/github/forks/Sunagatov/Iced-Latte-QA?style=flat-square) |
+| 🧪 [QA](https://github.com/Sunagatov/Iced-Latte-QA) | Python API tests and browser tests | QA engineers, test automation learners, release-quality contributors | ![Stars](https://img.shields.io/github/stars/Sunagatov/Iced-Latte-QA?style=flat-square) ![Forks](https://img.shields.io/github/forks/Sunagatov/Iced-Latte-QA?style=flat-square) |
 
 > ⭐ If this project helps you learn or inspires you, please give it a star — it helps more contributors discover the ecosystem.
 
@@ -123,7 +123,7 @@ mvn test
 | 💻 **Core backend** | Java 25, Spring Boot 4.1.2, Spring Framework 7, Maven |
 | 🏗️ **Application framework** | Spring Web, Spring Security, Spring Data JPA, Spring Retry, Spring Actuator |
 | 🗄️ **Data layer** | PostgreSQL, Liquibase, Redis, Caffeine |
-| 🔒 **Authentication & security** | JWT with JJWT 0.13, Google OAuth2, Argon2, Bouncy Castle |
+| 🔒 **Authentication & security** | JWT with JJWT 0.13, Google and GitHub OAuth2, Argon2, Bouncy Castle |
 | ☁️ **Storage & cloud** | AWS S3 SDK 2.x, CloudFront, MinIO |
 | 💳 **Payments** | [Stripe Checkout](src/main/resources/api-specs/payment-openapi.yaml) supports up to 100 cart lines. Multiple units on one line count once. |
 | 🤖 **AI features** | LangChain4j, OpenAI-compatible APIs |
@@ -136,6 +136,9 @@ mvn test
 
 ## 📚 Guides & Features
 
+- 🔐 [OAuth flows](src/main/java/com/zufar/icedlatte/security/oauth) and [account email](src/main/java/com/zufar/icedlatte/security/email)
+- 💬 [Support chat API](src/main/resources/api-specs/support-chat-openapi.yaml) — start a conversation, read its history and send messages
+- 🔄 [Synchronization API](src/main/resources/api-specs/sync-openapi.yaml) — read snapshots and check the outcome of cart, favourites and profile updates
 - 📄 [Getting Started](docs/getting-started.md) — all four local run modes, IDE setup, Docker-only mode, troubleshooting
 - 📄 [Infrastructure](docs/infrastructure.md) — how the database, object storage, and Redis cache are wired together, with free-tier provider options and env vars explained
 - 📄 [Architecture: Feature Packaging](docs/architecture/feature-packaging.md) — modular-monolith rule: keep business code inside its owning feature package
@@ -150,8 +153,8 @@ mvn test
 
 ```
 src/main/java/com/zufar/icedlatte/
-├── 🔒 security/       # JWT auth, Google OAuth2, registration, login, sessions, rate limiting
-├── 🔑 auth/           # Google OAuth2 callback, auth redirects
+├── 🔒 security/       # Registration, email verification, JWT sessions and OAuth
+├── 🚦 ratelimit/      # Request limits and daily quotas
 ├── 👤 user/           # User profile, addresses, avatars
 ├── 📦 product/        # Product catalog, filters, images
 ├── 🛒 cart/           # Shopping cart
@@ -159,7 +162,8 @@ src/main/java/com/zufar/icedlatte/
 ├── 💳 payment/        # Stripe payment, checkout, webhooks
 ├── ⭐ review/         # Product reviews, ratings, AI moderation
 ├── ❤️ favorite/       # Favorites list
-├── 📧 email/          # Email verification & notifications
+├── 💬 supportchat/    # Customer support conversations and messages
+├── 🔄 sync/           # Cart, favourites and profile synchronization
 ├── 📁 filestorage/    # AWS S3 / MinIO file upload/download
 ├── 🔧 common/         # Shared utilities, validation, monitoring, HTTP helpers
 └── 🚀 astartup/       # Startup data migration and bootstrap tasks
