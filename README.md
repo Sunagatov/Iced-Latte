@@ -50,16 +50,12 @@
 
 ## 🏆 Recognition
 
-Iced Latte is not just a demo repository. It has been noticed by developers, contributors, mentors, tooling companies, and engineering communities.
-
-| Recognition | Why it matters | Proof |
+| Recognition | Background | Related link |
 |---|---|---|
-| **1. 🔥 GitHub Trending**<br><sub>May 22, 2024</sub> | The backend repository reached GitHub Trending and gained **85 stars in one day** with **27 active contributors**. | [Archive](https://archive.ph/DRsD8) |
+| **1. 🔥 GitHub Trending**<br><sub>May 22, 2024</sub> | The backend repository reached GitHub Trending and gained **85 stars in one day** with **27 active contributors**. | [Star history](https://github.com/Sunagatov/Iced-Latte/stargazers) |
 | **2. 🥉 KaiCode 2024 Finalist**<br><sub>Developer festival selection</sub> | Selected among **412 applications** for a developer festival backed by Huawei. | [KaiCode 2024](https://www.kaicode.org/2024.html#jury) |
 | **3. 🛠️ JetBrains Tooling Support**<br><sub>Contributor tooling support</sub> | JetBrains granted **8 All Products Pack licenses** to support contributors. | [JetBrains OSS](https://www.jetbrains.com/community/opensource/) |
 | **4. 👨‍💻 Recommended by a GitHub Star**<br><sub>Community endorsement</sub> | Publicly recommended as a strong Java project example, with contributors sharing their experience. | [LinkedIn post](https://www.linkedin.com/feed/update/urn:li:activity:7195685359710617602/) |
-
-> ⭐ These milestones show that Iced Latte is a real collaborative engineering project, not a toy example.
 
 ---
 
@@ -124,16 +120,16 @@ mvn test
 
 | Category | Technologies |
 |---|---|
-| 💻 **Core backend** | Java 25, Spring Boot 4.0.6, Spring Framework 7, Maven |
+| 💻 **Core backend** | Java 25, Spring Boot 4.1.2, Spring Framework 7, Maven |
 | 🏗️ **Application framework** | Spring Web, Spring Security, Spring Data JPA, Spring Retry, Spring Actuator |
 | 🗄️ **Data layer** | PostgreSQL, Liquibase, Redis, Caffeine |
 | 🔒 **Authentication & security** | JWT with JJWT 0.13, Google OAuth2, Argon2, Bouncy Castle |
 | ☁️ **Storage & cloud** | AWS S3 SDK 2.x, CloudFront, MinIO |
-| 💳 **Payments** | Stripe |
+| 💳 **Payments** | [Stripe Checkout](src/main/resources/api-specs/payment-openapi.yaml) supports up to 100 cart lines. Multiple units on one line count once. |
 | 🤖 **AI features** | LangChain4j, OpenAI-compatible APIs |
-| 📋 **API contract** | OpenAPI 3, SpringDoc 3.0, OpenAPI Generator 7 |
+| 📋 **API contract** | OpenAPI 3, SpringDoc 3.2, OpenAPI Generator 7 |
 | 📊 **Observability** | Micrometer, Prometheus, OpenTelemetry, Sentry, Loki, Datadog |
-| 🧪 **Testing & quality** | JUnit 5, Testcontainers, REST Assured, Instancio, Jacoco, SonarCloud, Codecov |
+| 🧪 **Testing & quality** | JUnit Jupiter, Testcontainers, REST Assured, Instancio, Jacoco, SonarCloud, Codecov |
 | 🔄 **Code generation & mapping** | MapStruct 1.6, Lombok |
 
 ---
@@ -204,7 +200,7 @@ Commercial use, remote hosting, publication, redistribution, sublicensing, forks
 ## 📞 Contact
 
 - 💬 **Telegram community:** [Project community](https://t.me/zufarexplained)
-- 👤 **Personal Telegram:** [@lucky_1uck](https://web.telegram.org/k/#@lucky_1uck)
+- 👤 **Personal Telegram:** [@lucky_1uck](https://t.me/lucky_1uck)
 - 📱 **WhatsApp:** [Message me](https://wa.me/447405503609)
 - 📧 **Email:** [zufar.sunagatov@gmail.com](mailto:zufar.sunagatov@gmail.com)
 - 🐛 **Issues:** [GitHub Issues](https://github.com/Sunagatov/Iced-Latte/issues)

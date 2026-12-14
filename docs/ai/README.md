@@ -10,9 +10,8 @@ Use:
 - `docs/architecture/feature-packaging.md` for modular-monolith package rules
 - `docs/architecture/adr/` for accepted architecture decisions
 
-Vault owns production runtime, deployment, secrets, observability, backups, and
-infra wiring. If a task is about those surfaces, switch to the local Vault
-checkout and read its `AGENTS.md`.
+Use the [local setup guide](../getting-started.md) for development and test configuration.
+Keep production credentials and server-specific procedures out of source control.
 
 Keep this folder small. Do not turn it into a duplicate backend encyclopedia.
 
