@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,6 +16,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -70,9 +73,10 @@ class CheckoutPaymentTransactionServiceTest {
                 paymentRepository, orderPaymentApi, orderCheckoutApi, shoppingCartService, stripeProperties);
     }
 
-    @Test
-    @DisplayName("prepareCheckout creates order and payment for new checkout")
-    void prepareCheckout_newCheckout_createsOrderAndPayment() {
+    @ParameterizedTest
+    @ValueSource(ints = {1, 100})
+    @DisplayName("prepareCheckout accepts up to 100 line items, each with multiple units")
+    void prepareCheckout_newCheckout_createsOrderAndPayment(int lineCount) {
         CreateCheckoutRequestDto request =
                 new CreateCheckoutRequestDto().recipientName("John").recipientSurname("Doe");
 
@@ -90,23 +94,13 @@ class CheckoutPaymentTransactionServiceTest {
                 "Seller",
                 250);
         var cartItem = new CartItemSnapshot(UUID.randomUUID(), productInfo, 2);
+        List<CartItemSnapshot> items = Collections.nCopies(lineCount, cartItem);
+        BigDecimal total = BigDecimal.valueOf(25L * lineCount);
         CartSnapshot cart = new CartSnapshot(
-                UUID.randomUUID(),
-                USER_ID,
-                List.of(cartItem),
-                1,
-                BigDecimal.valueOf(25.00),
-                2,
-                OffsetDateTime.now(),
-                null);
+                UUID.randomUUID(), USER_ID, items, lineCount, total, 2 * lineCount, OffsetDateTime.now(), null);
 
         OrderSnapshot order = new OrderSnapshot(
-                UUID.randomUUID(),
-                USER_ID,
-                OrderStatusSnapshot.PENDING_PAYMENT,
-                java.math.BigDecimal.valueOf(25.00),
-                null,
-                java.util.List.of());
+                UUID.randomUUID(), USER_ID, OrderStatusSnapshot.PENDING_PAYMENT, total, null, java.util.List.of());
 
         when(paymentRepository.findByCheckoutIdempotencyKeyAndUserId(IDEMPOTENCY_KEY, USER_ID))
                 .thenReturn(Optional.empty());
@@ -127,7 +121,7 @@ class CheckoutPaymentTransactionServiceTest {
         assertThat(result.order()).isEqualTo(order);
         assertThat(result.payment().id()).isNotNull();
         assertThat(result.payment().providerSessionId()).isNull();
-        assertThat(newCheckout.cartItems()).containsExactly(cartItem);
+        assertThat(newCheckout.cartItems()).containsExactlyElementsOf(items);
 
         ArgumentCaptor<Payment> captor = ArgumentCaptor.forClass(Payment.class);
         verify(paymentRepository).saveAndFlush(captor.capture());
@@ -244,6 +238,28 @@ class CheckoutPaymentTransactionServiceTest {
         assertThat(result).isInstanceOf(CheckoutPreparation.ExistingCheckout.class);
         verify(orderPaymentApi).getSnapshotWithItems(orderId);
         verify(orderPaymentApi, never()).getSnapshot(orderId);
+    }
+
+    @Test
+    @DisplayName("prepareCheckout rejects 101 line items before writing an order or payment")
+    void prepareCheckout_tooManyLineItems_rejectsBeforePersistence() {
+        var items = Collections.nCopies(101, mock(CartItemSnapshot.class));
+        when(shoppingCartService.getByUserIdOrThrow(USER_ID))
+                .thenReturn(new CartSnapshot(
+                        UUID.randomUUID(),
+                        USER_ID,
+                        items,
+                        101,
+                        BigDecimal.valueOf(101),
+                        101,
+                        OffsetDateTime.now(),
+                        null));
+
+        assertThatThrownBy(() -> service.prepareCheckout(USER_ID, new CreateCheckoutRequestDto(), IDEMPOTENCY_KEY))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("100 line items");
+        verifyNoInteractions(orderCheckoutApi);
+        verify(paymentRepository, never()).saveAndFlush(any());
     }
 
     @Test

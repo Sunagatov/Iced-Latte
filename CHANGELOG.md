@@ -2,6 +2,7 @@
 
 ## 14 December 2026 · Source updates
 
+- Checkout rejects carts over Stripe’s 100-line limit before creating an order. Multiple units of a product count as one line.
 - Added tests for duplicate reviews, removing cart items, expanding reviews and identifying the author after a reload.
 - The frontend now checks generated browser clients against the backend specification. Stripe webhook payloads stay on the server.
 - The API and frontend no longer publish or deploy automatically from `master`. Production releases use the maintained release runner.

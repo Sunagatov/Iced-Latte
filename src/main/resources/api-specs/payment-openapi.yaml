@@ -60,7 +60,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CheckoutResponseDto"
         "400":
-          description: "Validation error (empty cart, invalid address)"
+          description: "Validation error (empty cart, more than 100 cart lines, invalid address)"
           content:
             application/json:
               schema:

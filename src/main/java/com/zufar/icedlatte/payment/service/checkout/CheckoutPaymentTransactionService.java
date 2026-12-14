@@ -40,6 +40,9 @@ import lombok.extern.slf4j.Slf4j;
 @SuppressWarnings("unused") // Spring injects this bean; transactional entry points are framework-managed.
 public class CheckoutPaymentTransactionService {
 
+    // Stripe Checkout in payment mode accepts one line per cart row, regardless of quantity.
+    private static final int MAX_STRIPE_LINE_ITEMS = 100;
+
     private final PaymentRepository paymentRepository;
     private final OrderPaymentApi orderPaymentApi;
     private final OrderCheckoutApi orderCheckoutApi;
@@ -57,6 +60,9 @@ public class CheckoutPaymentTransactionService {
         CartSnapshot cart = cartCheckoutApi.getByUserIdOrThrow(userId);
         if (cart.items().isEmpty()) {
             throw new BadRequestException("Cannot checkout: shopping cart is empty");
+        }
+        if (cart.items().size() > MAX_STRIPE_LINE_ITEMS) {
+            throw new BadRequestException("Checkout supports at most " + MAX_STRIPE_LINE_ITEMS + " line items");
         }
 
         CheckoutOrderRequest checkoutOrderRequest = toCheckoutOrderRequest(request);
