@@ -168,7 +168,7 @@
 
         <!-- ========== AI VERSIONS ========== -->
         <langchain4j.version>1.23.0</langchain4j.version>
-        <opennlp-tools.version>2.5.12</opennlp-tools.version>
+        <opennlp-tools.version>2.5.13</opennlp-tools.version>
 
         <!-- ========== OBSERVABILITY VERSIONS ========== -->
         <opentelemetry-proto.version>1.11.1-alpha</opentelemetry-proto.version>
