@@ -8,7 +8,9 @@
     <a href="https://iced-latte.uk/">🌐 Live Demo</a> ·
     <a href="docs/getting-started.md">🚀 Getting Started</a> ·
     <a href="src/main/resources/api-specs/">📖 API Specs</a> ·
-    <a href="#container-images">📦 Image</a> ·
+    <a href="https://github.com/Sunagatov/Iced-Latte/releases/latest">🚀 Releases</a> ·
+    <a href="https://github.com/users/Sunagatov/packages/container/package/iced-latte-backend">📦 Packages</a> ·
+    <a href="#container-images">🐳 Pull image</a> ·
     <a href=".github/CONTRIBUTING.md">🤝 Contributing</a> ·
     <a href="CHANGELOG.md">📋 Changelog</a> ·
     <a href="https://t.me/zufarexplained">💬 Community</a>
@@ -30,6 +32,10 @@
     <a href="https://hub.docker.com/r/zufarexplainedit/iced-latte-backend/"><img alt="Docker Image Size" src="https://img.shields.io/docker/image-size/zufarexplainedit/iced-latte-backend/latest?style=flat-square&logo=docker"></a>
     <a href="https://github.com/Sunagatov/Iced-Latte/commits"><img alt="Last Commit" src="https://img.shields.io/github/last-commit/Sunagatov/Iced-Latte?style=flat-square&logo=github"></a>
     <a href="https://github.com/Sunagatov/Iced-Latte/pulse"><img alt="Commit Activity" src="https://img.shields.io/github/commit-activity/m/Sunagatov/Iced-Latte?style=flat-square&logo=github"></a>
+  </p>
+  <p>
+    <a href="https://github.com/Sunagatov/Iced-Latte/releases/latest"><img src="https://img.shields.io/github/v/release/Sunagatov/Iced-Latte?style=flat-square&amp;logo=github&amp;label=Release" alt="Latest release"></a>
+    <a href="https://github.com/users/Sunagatov/packages/container/package/iced-latte-backend"><img src="https://img.shields.io/badge/GHCR-Linux%20AMD64-2563A5?style=flat-square&amp;logo=docker&amp;logoColor=white" alt="Linux AMD64 container packages"></a>
   </p>
   <p>
     <a href="https://buymeacoffee.com/lucky_1uck">
