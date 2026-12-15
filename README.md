@@ -2,14 +2,15 @@
   <br>
   <img src="docs/assets/iced-latte-avatar-readme.jpg" alt="Iced Latte">
   <h1>Iced Latte</h1>
-  <p><strong>☕ Production-grade Java 25 / Spring Boot 4 backend for a coffee marketplace.</strong></p>
-  <p>🚀 A real-world learning project with authentication, catalog, cart, orders, payments, reviews, file storage, observability, and cloud-ready infrastructure.</p>
+  <p><strong>☕ Java and Spring Boot API for the Iced Latte coffee marketplace.</strong></p>
+  <p>Follow a purchase from catalogue search and cart updates to checkout, payment and reviews.</p>
   <p>
     <a href="https://iced-latte.uk/">🌐 Live Demo</a> ·
     <a href="docs/getting-started.md">🚀 Getting Started</a> ·
     <a href="src/main/resources/api-specs/">📖 API Specs</a> ·
+    <a href="#container-images">📦 Image</a> ·
     <a href=".github/CONTRIBUTING.md">🤝 Contributing</a> ·
-    <a href="CHANGELOG.md">Changelog</a> ·
+    <a href="CHANGELOG.md">📋 Changelog</a> ·
     <a href="https://t.me/zufarexplained">💬 Community</a>
   </p>
 
@@ -75,13 +76,31 @@ Use the [feature index](https://github.com/Sunagatov/Iced-Latte-Docs#feature-ind
 |---|---|---|---|
 | 🔧 [Backend](https://github.com/Sunagatov/Iced-Latte) | Java 25, Spring Boot 4, PostgreSQL, Redis, MinIO, Stripe, OpenAPI | Backend engineers, Java learners, API contributors | ![Stars](https://img.shields.io/github/stars/Sunagatov/Iced-Latte?style=flat-square) ![Forks](https://img.shields.io/github/forks/Sunagatov/Iced-Latte?style=flat-square) |
 | 🎨 [Frontend](https://github.com/Sunagatov/Iced-Latte-Frontend) | Customer-facing marketplace web application | Frontend engineers, UI contributors, React learners | ![Stars](https://img.shields.io/github/stars/Sunagatov/Iced-Latte-Frontend?style=flat-square) ![Forks](https://img.shields.io/github/forks/Sunagatov/Iced-Latte-Frontend?style=flat-square) |
-| 🧪 [QA](https://github.com/Sunagatov/Iced-Latte-QA) | Python API tests and browser tests | QA engineers, test automation learners, release-quality contributors | ![Stars](https://img.shields.io/github/stars/Sunagatov/Iced-Latte-QA?style=flat-square) ![Forks](https://img.shields.io/github/forks/Sunagatov/Iced-Latte-QA?style=flat-square) |
+| 🧪 [API tests](https://github.com/Sunagatov/Iced-Latte/tree/development/src/test) · [Browser tests](https://github.com/Sunagatov/Iced-Latte-Frontend/tree/development/e2e) | Integration tests and storefront scenarios | Contributors checking customer journeys | [Test plan](https://github.com/Sunagatov/Iced-Latte-Frontend/blob/development/docs/testing/e2e-test-plan.md) |
 
 > ⭐ If this project helps you learn or inspires you, please give it a star — it helps more contributors discover the ecosystem.
 
 ---
 
+<a name="container-images"></a>
+
+## 📦 Linux AMD64 image
+
+The [v2026.12.15 release](https://github.com/Sunagatov/Iced-Latte/releases/tag/v2026.12.15) includes an `images.lock.json` file with the exact source revision and image digests.
+
+```sh
+docker pull ghcr.io/sunagatov/iced-latte-backend:2026.12.15
+```
+
+The [local setup guide](docs/getting-started.md) covers the services and settings the API needs. Pair this build with the [storefront release](https://github.com/Sunagatov/Iced-Latte-Frontend/releases/tag/v2026.12.15).
+
+**GitHub Packages** · [iced-latte-backend](https://github.com/users/Sunagatov/packages/container/package/iced-latte-backend)
+
+---
+
 ## 🚀 Quick Start
+
+To trace a catalogue query, compare the [product API contract](src/main/resources/api-specs/product-openapi.yaml) with the [filter integration tests](src/test/java/com/zufar/icedlatte/product/endpoint/ProductFiltersIntegrationTest.java). The [feature index](https://github.com/Sunagatov/Iced-Latte-Docs#feature-index) connects each API to its storefront page.
 
 > 📖 **New here? Start with the [Getting Started Guide](docs/getting-started.md).**
 >
