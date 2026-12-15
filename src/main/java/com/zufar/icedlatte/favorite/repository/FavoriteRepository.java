@@ -22,7 +22,7 @@ public interface FavoriteRepository extends JpaRepository<FavoriteListEntity, UU
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
-                    INSERT INTO public.favorite_list (id, user_id, updated_at)
+                    INSERT INTO favorite_list (id, user_id, updated_at)
                     VALUES (:id, :userId, current_timestamp)
                     ON CONFLICT (user_id) DO NOTHING
                     """, nativeQuery = true)
@@ -30,7 +30,7 @@ public interface FavoriteRepository extends JpaRepository<FavoriteListEntity, UU
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
-                    INSERT INTO public.favorite_item (id, favorite_id, product_id, version)
+                    INSERT INTO favorite_item (id, favorite_id, product_id, version)
                     VALUES (:id, :favoriteListId, :productId, 0)
                     ON CONFLICT (favorite_id, product_id) DO NOTHING
                     """, nativeQuery = true)
@@ -39,7 +39,7 @@ public interface FavoriteRepository extends JpaRepository<FavoriteListEntity, UU
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(
-            value = "UPDATE public.favorite_list SET updated_at = current_timestamp WHERE id = :favoriteListId",
+            value = "UPDATE favorite_list SET updated_at = current_timestamp WHERE id = :favoriteListId",
             nativeQuery = true)
     void touchFavoriteList(@Param("favoriteListId") UUID favoriteListId);
 }
