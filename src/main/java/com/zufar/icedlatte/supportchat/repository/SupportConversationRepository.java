@@ -22,7 +22,7 @@ public interface SupportConversationRepository extends JpaRepository<SupportConv
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
-                    INSERT INTO public.support_conversations (id, user_id, created_at, updated_at)
+                    INSERT INTO support_conversations (id, user_id, created_at, updated_at)
                     VALUES (:id, :userId, current_timestamp, current_timestamp)
                     ON CONFLICT (user_id) DO NOTHING
                     """, nativeQuery = true)
@@ -30,7 +30,7 @@ public interface SupportConversationRepository extends JpaRepository<SupportConv
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
-                    UPDATE public.support_conversations
+                    UPDATE support_conversations
                     SET last_message_at = current_timestamp, updated_at = current_timestamp
                     WHERE id = :conversationId
                     """, nativeQuery = true)
