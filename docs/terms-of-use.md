@@ -1,7 +1,7 @@
 # Terms of Use
 
 **Effective date:** May 3, 2026
-**Last updated:** July 12, 2026
+**Last updated:** December 17, 2026
 
 Welcome to **Iced Latte** ([https://iced-latte.uk](https://iced-latte.uk)), a source-available specialty coffee marketplace project. By accessing or using the platform you agree to these Terms of Use. If you do not agree, please do not use the platform.
 
@@ -13,20 +13,13 @@ Iced Latte is a non-profit, community-driven project created and maintained by *
 
 ## 2. Repository License & Restricted Use
 
-The repository source code and related repository material are licensed under the **Iced Latte Personal Evaluation License 2026** in the repository `LICENSE` file.
+The public Iced Latte backend and frontend repositories use the Iced Latte Personal Evaluation License 2026. This is not an open-source license. Section 2 allows private local inspection, evaluation, learning and modifications for those purposes.
 
-That license grants only limited personal local evaluation rights. In summary, you may inspect the code, clone it, run it locally, and make private local modifications for your own learning and evaluation.
+Under section 6, GitHub’s Terms of Service govern viewing and forking on GitHub. Rights under applicable law also remain unaffected. A GitHub fork does not authorize a contribution or grant additional reuse rights.
 
-Without the author's prior written permission, signed by the author and legally verified as required by the author, you may **not**:
+Only Zufar Sunagatov can grant permission for uses reserved by section 3. These include commercial use, remote hosting, redistribution, independent public forks and mirrors outside GitHub’s platform rights, sublicensing, teaching and public presentation. Obtain his signed written permission in advance and complete any legal verification he requires.
 
-- use the repository material for commercial purposes;
-- deploy, host, publish, or run the project on any remote or network-accessible server;
-- redistribute the repository, public forks, mirrors, builds, images, sublicenses, or derivatives;
-- use the project in courses, bootcamps, workshops, tutorials, classrooms, or training materials;
-- use or present the project in articles, blog posts, newsletters, videos, livestreams, podcasts, talks, case studies, or similar public content;
-- use the project as a template, reference implementation, architecture showcase, or code-style showcase beyond your own private local evaluation.
-
-To request permission for any of the above uses, contact: **zufar.sunagatov@gmail.com**
+See the [license](../LICENSE) for the full terms. Send permission requests to [zufar.sunagatov@gmail.com](mailto:zufar.sunagatov@gmail.com).
 
 ## 3. User Accounts
 
@@ -92,17 +85,11 @@ To the maximum extent permitted by applicable law, Zufar Sunagatov and the Iced 
 
 ## 10. Contributing
 
-By submitting a pull request, issue patch, code suggestion, documentation change, design, test, or any other contribution to the Iced Latte repositories, you agree that:
+Only Zufar Sunagatov can authorize contributions to the official repositories and approve merges. Before starting work for submission, email zufar.sunagatov@gmail.com with your GitHub username, the repository, the proposed change and the intended workflow. Wait for his signed written approval. Issue assignments, reviews and automated checks do not grant permission.
 
-- Your contribution is your original work or you have the right to submit it.
-- Contributions are accepted only under the project's license terms.
-- By submitting a contribution, you irrevocably assign to the author all right, title, and interest in and to the contribution, including all copyright and other intellectual property rights.
-- Contributors do not receive ownership, copyright, trademark, commercial, publication, hosting, sublicensing, or redistribution rights.
-- You must not submit code, text, images, designs, assets, test data, or other material that you do not have the right to contribute.
+Section 7 of the backend and frontend licenses applies when you submit a contribution, including a patch, pull request, code suggestion, test, design or documentation change. You must have the right to submit the work. On submission, you irrevocably assign all rights in the contribution, including copyright and other intellectual property rights, to Zufar Sunagatov. You receive no ownership of the project or additional rights to reuse it. If you disagree, do not submit a contribution.
 
-See the full [Contributing Guide](../.github/CONTRIBUTING.md) for details.
-
-If you do not agree with these contribution terms, do not submit a contribution.
+See the [contribution guide](../.github/CONTRIBUTING.md) for the approval process.
 
 ## 11. Changes to These Terms
 

@@ -4,6 +4,9 @@ info:
   title: "Iced Latte Common Schemas"
   description: "Shared schemas used across all Iced Latte APIs"
   version: "1.0.0"
+  license:
+    name: "Iced Latte Personal Evaluation License 2026"
+    url: "https://github.com/Sunagatov/Iced-Latte/blob/development/LICENSE"
 
 paths: {}
 
