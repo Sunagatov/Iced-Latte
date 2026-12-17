@@ -85,7 +85,7 @@ To the maximum extent permitted by applicable law, Zufar Sunagatov and the Iced 
 
 ## 10. Contributing
 
-Only Zufar Sunagatov can authorize contributions to the official repositories and approve merges. Before starting work for submission, email zufar.sunagatov@gmail.com with your GitHub username, the repository, the proposed change and the intended workflow. Wait for his signed written approval. Issue assignments, reviews and automated checks do not grant permission.
+Only Zufar Sunagatov can authorize contributions to the official repositories and approve merges. Before starting work for submission, email [zufar.sunagatov@gmail.com](mailto:zufar.sunagatov@gmail.com) with your GitHub username, the repository, the proposed change and the intended workflow. Wait for his signed written approval. Issue assignments, reviews and automated checks do not grant permission.
 
 Section 7 of the backend and frontend licenses applies when you submit a contribution, including a patch, pull request, code suggestion, test, design or documentation change. You must have the right to submit the work. On submission, you irrevocably assign all rights in the contribution, including copyright and other intellectual property rights, to Zufar Sunagatov. You receive no ownership of the project or additional rights to reuse it. If you disagree, do not submit a contribution.
 
