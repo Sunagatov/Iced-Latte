@@ -2,6 +2,9 @@ openapi: 3.0.3
 info:
   title: Iced Latte synchronization API
   version: 1.0.0
+  license:
+    name: "Iced Latte Personal Evaluation License 2026"
+    url: "https://github.com/Sunagatov/Iced-Latte/blob/development/LICENSE"
 security:
   - bearerAuth: []
 paths:

@@ -46,6 +46,8 @@
 
 ---
 
+> **Public source · Personal Evaluation License** — [Read the license](LICENSE) and [request owner approval](.github/CONTRIBUTING.md) before contributing.
+
 ## 📸 Preview
 
 <div align="center">
@@ -198,31 +200,28 @@ src/main/java/com/zufar/icedlatte/
 
 ## 🤝 Contributing
 
-Iced Latte is built in the open and welcomes contributors who want practical experience with a real Java/Spring Boot codebase.
+Only [Zufar Sunagatov](mailto:zufar.sunagatov@gmail.com) can approve a contribution or accept it for merge.
+Read the [contribution guide](.github/CONTRIBUTING.md) and email him your GitHub username,
+the issue or proposed change, and your intended workflow. **Wait for his signed written
+approval before starting work for submission**, even for a small fix. An issue assignment,
+a label, a review or a fork does not grant permission.
 
-| I want to... | Start here |
-|---|---|
-| 🟢 Make my first contribution | Browse [open issues](https://github.com/Sunagatov/Iced-Latte/issues) and agree on the scope with a maintainer |
-| 🐛 Report a bug | [Open an issue](https://github.com/Sunagatov/Iced-Latte/issues/new) with clear observed vs expected behavior |
-| 💡 Suggest a feature | Start a [Discussion](https://github.com/Sunagatov/Iced-Latte/discussions) before implementation |
-| 🔧 Make a larger change | Comment on the issue first so hidden constraints can be clarified |
-
-Before opening a PR:
-
-- 🎯 Keep the change focused on one concern
-- ✅ Run `mvn test`
-- 🔗 Reference the related issue
-- 📖 Read the full [Contributing Guide](.github/CONTRIBUTING.md)
-
-> ⚠️ By contributing, you agree to the project license and contribution terms described in [CONTRIBUTING.md](.github/CONTRIBUTING.md) and [LICENSE](LICENSE).
-
----
+You can [report a bug](https://github.com/Sunagatov/Iced-Latte/issues/new) or
+[discuss an idea](https://github.com/Sunagatov/Iced-Latte/discussions) without submitting a patch.
+Report vulnerabilities privately under the [security policy](.github/SECURITY.md).
 
 ## 📄 License
 
-📜 [Iced Latte Personal Evaluation License 2026](LICENSE) — personal local evaluation only.
+The source is public. The [Iced Latte Personal Evaluation License 2026](LICENSE)
+is not an open-source license. Section 2 permits private local evaluation, inspection,
+learning and modifications for those purposes.
 
-Commercial use, remote hosting, publication, redistribution, sublicensing, forks, mirrors, derivative repositories, educational use, public presentation, and any transfer or sharing of the repository material or derivatives require prior written permission signed by the author and legally verified as required by the author.
+[GitHub’s Terms of Service, section D.5](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#5-license-grant-to-other-users)
+govern viewing and forking on GitHub. Section 6 preserves those rights and applicable law.
+For uses reserved by section 3, including remote hosting, redistribution, commercial use
+and publishing an independent derivative, obtain prior written permission signed by
+Zufar Sunagatov and legally verified as he requires. Section 7 sets out the intellectual
+property assignment that applies when you submit a contribution.
 
 ---
 

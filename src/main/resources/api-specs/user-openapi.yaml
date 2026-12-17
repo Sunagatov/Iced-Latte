@@ -10,7 +10,7 @@ info:
     url: "https://github.com/Sunagatov/Iced-Latte"
   license:
     name: "Iced Latte Personal Evaluation License 2026"
-    url: "https://github.com/Sunagatov/Iced-Latte/blob/main/LICENSE"
+    url: "https://github.com/Sunagatov/Iced-Latte/blob/development/LICENSE"
 
 servers:
   - url: "https://localhost:8083"

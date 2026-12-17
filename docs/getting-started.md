@@ -2,6 +2,10 @@
 
 This guide is for people who want to run Iced Latte locally without guessing what to install, which repository to open, or which command to copy.
 
+This guide covers private local use under [section 2 of the license](../LICENSE).
+For a contribution, [request the owner’s signed written approval](../.github/CONTRIBUTING.md)
+before starting work for submission.
+
 Iced Latte has three moving parts:
 
 | Part | What it is | Default URL |

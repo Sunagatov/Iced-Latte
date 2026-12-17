@@ -1,39 +1,53 @@
 # 🤝 Contributing to Iced Latte
 
-Thanks for your interest in contributing. Iced Latte is built in the open so engineers can practice on a real Java/Spring Boot codebase with real product flows, infrastructure, reviews, tests, and pull requests.
+## Request permission first
 
-> **Intellectual property notice:** By submitting any contribution, you irrevocably assign all rights to the author (Zufar Sunagatov). Contributors have no ownership, copyright, or other IP claim over the Iced Latte project or any related repository. See [`LICENSE`](../LICENSE) Sections 7-8 for full details.
+Only **Zufar Sunagatov ([@Sunagatov](https://github.com/Sunagatov))** can authorize a
+contribution and decide whether to merge it. This applies to every change, including
+small fixes, tests, documentation, designs and patches posted in issues.
 
----
+1. Read the [Iced Latte Personal Evaluation License 2026](../LICENSE), especially
+   sections 2, 3, 6 and 7. Check [open issues](https://github.com/Sunagatov/Iced-Latte/issues)
+   and [pull requests](https://github.com/Sunagatov/Iced-Latte/pulls) for work already in progress.
+2. Email [zufar.sunagatov@gmail.com](mailto:zufar.sunagatov@gmail.com) with your GitHub
+   username, the repository, the issue or proposed change, and how you plan to submit it.
+   Describe the idea without attaching code.
+3. **Wait for the owner's signed written approval** of the task, scope and workflow
+   before starting work for submission. Meet any legal verification he requires.
+   Silence, an issue label or assignment, another maintainer’s comment and passing
+   checks do not count as permission.
+4. Once approved, follow the agreed workflow. For a pull request, branch from
+   `development`, run the checks below and target `development`. Keep the change
+   within the approved scope. Ask again before expanding it. Keep approval emails
+   and signatures private.
 
-## 📜 License & Contribution Terms
+Approval to work on a task does not guarantee acceptance. Only the owner can
+approve a merge. A review or merge grants no additional reuse rights.
 
-Before contributing, read the [Iced Latte Personal Evaluation License 2026](../LICENSE).
+## Forks and license terms
 
-Important points:
+This repository is public under a personal evaluation license. It is not licensed
+as open source. Section 2 permits private local inspection, evaluation, learning
+and modifications for those purposes.
 
-- Contributions are accepted only under the project's license terms.
-- By opening a PR, issue patch, code suggestion, documentation change, design, test, or other contribution, you assign the contribution rights to the author.
-- Contributors do not receive ownership, copyright, trademark, commercial, publication, hosting, sublicensing, or redistribution rights.
-- Personal local evaluation is allowed.
-- Public, educational, remote-hosted, commercial, redistributed, sublicensed, or derivative use requires prior written permission signed by the author and legally verified as required by the author.
-- Do not contribute code, text, images, assets, or designs you do not have the right to submit.
+[GitHub’s Terms of Service, section D.5](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#5-license-grant-to-other-users)
+allow viewing and forking within GitHub. Section 6 preserves those platform rights
+and applicable law. A GitHub fork does not authorize a contribution. Uses reserved by
+section 3, including external redistribution, remote hosting, commercial use and
+publishing independent derivatives, require prior written permission signed by
+Zufar Sunagatov and legally verified as he requires.
 
-If you do not agree with these terms, do not submit a contribution.
+Under section 7, submitting a contribution irrevocably assigns all rights in it,
+including copyright and other intellectual property rights, to Zufar Sunagatov.
+You must have the right to submit the work. You acquire no ownership of the project
+or rights to its branding. Read the full terms before submitting anything.
+If you disagree, do not submit a contribution.
 
----
+## Reporting problems
 
-## 🧭 Start Here
-
-| I want to... | What to do |
-|---|---|
-| 🟢 Make my first contribution | Browse [open issues](https://github.com/Sunagatov/Iced-Latte/issues) and agree on the scope with a maintainer |
-| 🐛 Report a bug | [Open an issue](https://github.com/Sunagatov/Iced-Latte/issues/new) with clear observed vs expected behavior |
-| 💡 Suggest a feature | Start a [Discussion](https://github.com/Sunagatov/Iced-Latte/discussions) before implementation |
-| 🔧 Make a larger change | Comment on the issue first so constraints can be clarified |
-| 🔐 Report a vulnerability | Follow the [Security Policy](SECURITY.md) instead of opening a public issue |
-
----
+You can [report a bug](https://github.com/Sunagatov/Iced-Latte/issues/new) or
+[discuss an idea](https://github.com/Sunagatov/Iced-Latte/discussions) without submitting a patch.
+For vulnerabilities, follow the [security policy](SECURITY.md) privately.
 
 ## 🏷️ Issue Labels
 
@@ -134,7 +148,7 @@ Avoid:
 
 - mixing refactors with behavior changes
 - formatting unrelated files
-- changing backend, frontend, and QA repositories in one PR unless the issue requires it
+- combining changes for different repositories in one PR
 - adding abstractions that are not needed for the current change
 
 ---
@@ -143,6 +157,7 @@ Avoid:
 
 A contribution is ready for review when:
 
+- the owner has approved the scope and submission method
 - the code builds
 - `mvn test` passes
 - relevant docs are updated
@@ -182,7 +197,7 @@ Before opening a bug:
 
 - Search existing issues first
 - Try the latest `development` branch if practical
-- For small obvious fixes, opening a PR directly is fine
+- Describe the problem without attaching a patch. Request owner approval separately for any fix.
 
 ---
 
@@ -197,7 +212,7 @@ Start with a Discussion for new behavior, especially if it changes:
 - order flow
 - frontend/backend integration
 
-For larger changes, wait for agreement before implementation. Many tickets have hidden constraints.
+Discussion helps define the scope. Only the owner can authorize work on a contribution.
 
 ---
 
@@ -224,9 +239,3 @@ If you are stuck:
 - ask in the issue thread if your question is about a specific ticket
 - start a [Discussion](https://github.com/Sunagatov/Iced-Latte/discussions) for design or feature questions
 - use the [Telegram community](https://t.me/zufarexplained) for general help
-
----
-
-## 🍴 Forks
-
-Forks are welcome. If you build something generally useful, consider sending it back via PR so the community benefits and your fork stays easier to sync.
