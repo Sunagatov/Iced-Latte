@@ -1,7 +1,7 @@
 # Terms of Use
 
 **Effective date:** May 3, 2026
-**Last updated:** July 12, 2026
+**Last updated:** December 18, 2026
 
 Welcome to **Iced Latte** ([https://iced-latte.uk](https://iced-latte.uk)), a source-available specialty coffee marketplace project. By accessing or using the platform you agree to these Terms of Use. If you do not agree, please do not use the platform.
 
@@ -54,9 +54,10 @@ You agree **not** to:
 
 ## 6. Privacy & Data
 
-- We collect only the data necessary to operate the platform: email, name, and authentication tokens.
+- We use account details such as your email, name, and authentication tokens to operate the platform.
 - Passwords are hashed using Argon2 and are never stored in plain text.
-- We do not sell, share, or rent your personal data to third parties.
+- We do not sell or rent your personal data. We use Sentry to diagnose application errors. Reports can include technical details such as browser information, page paths, and stack traces.
+- If you allow analytics cookies, Google Analytics measures page visits and shopping activity, including product views, cart changes, and completed orders. You can change your choice in Analytics settings in the footer.
 - You may request deletion of your account and associated data by contacting us at **zufar.sunagatov@gmail.com**.
 
 ### No Guarantee of Data Safety

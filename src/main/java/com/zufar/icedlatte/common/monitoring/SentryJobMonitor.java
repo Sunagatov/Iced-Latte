@@ -30,7 +30,14 @@ public class SentryJobMonitor {
     @Value("${sentry.enabled:false}")
     private boolean sentryEnabled;
 
+    @Value("${sentry.cron-monitor:}")
+    private String cronMonitor;
+
     public void run(String monitorSlug, MonitorConfig monitorConfig, Runnable job) {
+        if (!sentryEnabled || !StringUtils.hasText(cronMonitor) || !cronMonitor.equals(monitorSlug)) {
+            executionMetrics.run(monitorSlug, job);
+            return;
+        }
         SentryId checkInId = captureCheckIn(monitorSlug, monitorConfig);
         long startedAt = System.nanoTime();
         try {
@@ -95,7 +102,7 @@ public class SentryJobMonitor {
             MonitorConfig monitorConfig,
             Double duration,
             SentryId checkInId) {
-        if (!sentryEnabled || !Sentry.isEnabled()) {
+        if (!Sentry.isEnabled()) {
             return SentryId.EMPTY_ID;
         }
         try {

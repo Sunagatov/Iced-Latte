@@ -24,7 +24,9 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Component
 @Order(3)
-@ConditionalOnProperty(name = "sentry.enabled", havingValue = "true")
+@ConditionalOnProperty(
+        name = {"sentry.enabled", "sentry.include-user-id"},
+        havingValue = "true")
 public class SentryUserContextFilter extends OncePerRequestFilter {
 
     @Override

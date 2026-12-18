@@ -46,11 +46,11 @@ springdoc:
 # ─────────────────────────────────────────────────────────────────────────────
 sentry:
   sample-rate: 1.0
-  trace-critical-sample-rate: 1.0
-  trace-user-facing-sample-rate: 1.0
-  trace-default-sample-rate: 1.0
-  # Profile 25% of traced transactions (CPU flame graphs).
-  profiles-sample-rate: 0.25
+  # Keep error capture independent of performance and profiling quotas.
+  trace-critical-sample-rate: ${SENTRY_TRACE_CRITICAL_SAMPLE_RATE:0.0}
+  trace-user-facing-sample-rate: ${SENTRY_TRACE_USER_FACING_SAMPLE_RATE:0.0}
+  trace-default-sample-rate: ${SENTRY_TRACE_DEFAULT_SAMPLE_RATE:0.0}
+  profiles-sample-rate: ${SENTRY_PROFILES_SAMPLE_RATE:0.0}
 
 management:
   endpoint:

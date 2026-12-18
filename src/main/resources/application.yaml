@@ -628,6 +628,9 @@ app:
 # --- Sentry (error tracking & performance monitoring SaaS) ---
 sentry:
   enabled: ${SENTRY_ENABLED:false}
+  # Only this job sends external check-ins. All jobs retain local metrics.
+  cron-monitor: ${SENTRY_CRON_MONITOR:}
+  include-user-id: ${SENTRY_INCLUDE_USER_ID:false}
   # DSN = Data Source Name — unique URL that tells the SDK where to send events.
   dsn: ${SENTRY_DSN:}
   environment: ${SENTRY_ENVIRONMENT:local}

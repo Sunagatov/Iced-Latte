@@ -7,12 +7,53 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.sentry.CheckIn;
 import io.sentry.MonitorScheduleUnit;
+import io.sentry.Sentry;
+import io.sentry.protocol.SentryId;
 
 @DisplayName("SentryJobMonitor unit tests")
 class SentryJobMonitorTest {
+
+    @Test
+    @DisplayName("error reporting alone keeps job metrics local and sends no check-ins")
+    void errorReportingDoesNotEnableCron() {
+        var registry = new SimpleMeterRegistry();
+        var monitor = new SentryJobMonitor(new JobExecutionMetrics(registry));
+        var config = monitor.fixedDelayConfig(1000);
+        ReflectionTestUtils.setField(monitor, "sentryEnabled", true);
+        try (var sentry = Mockito.mockStatic(Sentry.class)) {
+            sentry.when(Sentry::isEnabled).thenReturn(true);
+            monitor.run("cleanup", config, () -> {});
+            sentry.verifyNoInteractions();
+        }
+        assertThat(registry.get("background.job.runs")
+                        .tags("task", "cleanup", "outcome", "success")
+                        .counter()
+                        .count())
+                .isEqualTo(1.0);
+    }
+
+    @Test
+    @DisplayName("only the selected job sends a start and final check-in")
+    void monitorsOnlySelectedJob() {
+        var monitor = new SentryJobMonitor(new JobExecutionMetrics(new SimpleMeterRegistry()));
+        var config = monitor.fixedDelayConfig(1000);
+        ReflectionTestUtils.setField(monitor, "sentryEnabled", true);
+        ReflectionTestUtils.setField(monitor, "cronMonitor", "cleanup");
+        try (var sentry = Mockito.mockStatic(Sentry.class)) {
+            sentry.when(Sentry::isEnabled).thenReturn(true);
+            sentry.when(() -> Sentry.captureCheckIn(Mockito.any(CheckIn.class))).thenReturn(new SentryId());
+            monitor.run("cleanup-other", config, () -> {});
+            sentry.verifyNoInteractions();
+            monitor.run("cleanup", config, () -> {});
+            sentry.verify(() -> Sentry.captureCheckIn(Mockito.any(CheckIn.class)), Mockito.times(2));
+        }
+    }
 
     @Test
     @DisplayName("runs job when Sentry is disabled")

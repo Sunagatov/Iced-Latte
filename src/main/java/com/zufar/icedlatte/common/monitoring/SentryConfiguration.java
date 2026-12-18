@@ -14,11 +14,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpHeaders;
 
 import com.zufar.icedlatte.common.http.RequestPathUtils;
 
 import io.sentry.Breadcrumb;
+import io.sentry.SentryBaseEvent;
 import io.sentry.SentryEvent;
 import io.sentry.SentryOptions;
 import io.sentry.protocol.Message;
@@ -29,11 +29,9 @@ import lombok.extern.slf4j.Slf4j;
 @ConditionalOnProperty(name = "sentry.enabled", havingValue = "true")
 public class SentryConfiguration {
 
-    private static final Set<String> SENSITIVE_HEADER_NAMES = Set.of(
-            HttpHeaders.AUTHORIZATION.toLowerCase(Locale.ROOT),
-            HttpHeaders.COOKIE.toLowerCase(Locale.ROOT),
-            "x-oauth-verifier");
-    private static final Set<String> SENSITIVE_BREADCRUMB_KEYS = Set.of("email", "password", "phone");
+    private static final Set<String> DIAGNOSTIC_HEADERS = Set.of("x-trace-id", "x-request-id", "content-type");
+    private static final Set<String> SENSITIVE_BREADCRUMB_KEYS = Set.of(
+            "email", "password", "phone", "authorization", "cookie", "token", "access_token", "refresh_token", "code");
     private static final Pattern CLIENT_IP_FIELD_PATTERN = Pattern.compile("(client_ip=)([^,\\s]+)");
     private static final String HTTP_ACCESS_LOGGER = "http.access";
     private static final String DEFAULT_FINGERPRINT_MARKER = "{{ default }}";
@@ -104,7 +102,7 @@ public class SentryConfiguration {
     @Bean
     public SentryOptions.BeforeSendTransactionCallback beforeSendTransactionCallback() {
         return (transaction, _) -> {
-            // Add custom tags to transactions
+            sanitizeRequest(transaction);
             transaction.setTag("application", applicationName);
             transaction.setTag("version", applicationVersion);
 
@@ -118,15 +116,29 @@ public class SentryConfiguration {
     }
 
     private void sanitizePii(SentryEvent event) {
-        if (event.getRequest() != null) {
-            var request = event.getRequest();
-            if (request.getHeaders() != null) {
-                request.getHeaders()
-                        .keySet()
-                        .removeIf(header -> SENSITIVE_HEADER_NAMES.contains(header.toLowerCase(Locale.ROOT)));
-            }
-        }
+        sanitizeRequest(event);
         sanitizeMessage(event.getMessage());
+    }
+
+    private static void sanitizeRequest(SentryBaseEvent event) {
+        var request = event.getRequest();
+        if (request == null) {
+            return;
+        }
+        request.setCookies(null);
+        request.setData(null);
+        request.setEnvs(null);
+        request.setOthers(null);
+        request.setQueryString(null);
+        request.setFragment(null);
+        if (request.getUrl() != null) {
+            request.setUrl(request.getUrl().split("[?#]", 2)[0]);
+        }
+        if (request.getHeaders() != null) {
+            request.getHeaders()
+                    .keySet()
+                    .removeIf(header -> !DIAGNOSTIC_HEADERS.contains(header.toLowerCase(Locale.ROOT)));
+        }
     }
 
     private void sanitizeBreadcrumb(Breadcrumb breadcrumb) {
@@ -243,7 +255,9 @@ public class SentryConfiguration {
         }
         int pathStart = transactionName.indexOf('/');
         String path = pathStart >= 0 ? transactionName.substring(pathStart) : transactionName;
-        return RequestPathUtils.matchesRootOrNested(path, "/actuator/health");
+        return RequestPathUtils.matchesRootOrNested(path, "/actuator/health")
+                || RequestPathUtils.matchesRootOrNested(path, "/readyz")
+                || RequestPathUtils.matchesRootOrNested(path, "/livez");
     }
 
     private static Set<String> breadcrumbDataKeys(Breadcrumb breadcrumb) {

@@ -11,6 +11,7 @@ import java.util.Objects;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -18,6 +19,7 @@ import io.sentry.*;
 import io.sentry.protocol.Message;
 import io.sentry.protocol.Request;
 import io.sentry.protocol.SentryTransaction;
+import io.sentry.transport.ITransport;
 
 @DisplayName("SentryConfiguration unit tests")
 @SuppressWarnings("StaticImportCanBeUsed")
@@ -54,6 +56,46 @@ class SentryConfigurationTest {
         assertThat(sanitizedRequest.getHeaders()).containsEntry("X-Trace-ID", "trace");
         assertThat(result.getTag("application")).isEqualTo("iced-latte");
         assertThat(result.getTag("version")).isEqualTo("2026.04");
+    }
+
+    @Test
+    @DisplayName("Sentry serializes a scrubbed error to the configured transport")
+    void stripsRequestSecrets() throws Exception {
+        var transport = Mockito.mock(ITransport.class);
+        var options = new SentryOptions();
+        options.setDsn("https://public@example.invalid/1");
+        options.setTransportFactory((_, _) -> transport);
+        options.setBeforeSend(configuration().beforeSendCallback());
+        var event = new SentryEvent();
+        event.setLevel(SentryLevel.ERROR);
+        var request = new Request();
+        request.setUrl("https://example.org/confirm?token=secret#code");
+        request.setQueryString("token=secret");
+        request.setFragment("code");
+        request.setData(Map.of("password", "secret"));
+        request.setCookies("session=secret");
+        request.setHeaders(Map.of("Referer", "https://example.org/?token=secret", "X-Forwarded-For", "192.0.2.1"));
+        event.setRequest(request);
+
+        var client = new SentryClient(options);
+        try {
+            assertThat(client.captureEvent(event, null, new Hint())).isEqualTo(event.getEventId());
+        } finally {
+            client.close();
+        }
+        var envelope = ArgumentCaptor.forClass(SentryEnvelope.class);
+        verify(transport).send(envelope.capture(), Mockito.any(Hint.class));
+        var item = envelope.getValue().getItems().iterator().next();
+        var result = Objects.requireNonNull(item.getEvent(options.getSerializer()));
+        assertThat(result.getTag("application")).isEqualTo("iced-latte");
+        assertThat(result.getLevel()).isEqualTo(SentryLevel.ERROR);
+        var sanitized = Objects.requireNonNull(result.getRequest());
+        assertThat(sanitized.getUrl()).isEqualTo("https://example.org/confirm");
+        assertThat(sanitized.getHeaders()).isNullOrEmpty();
+        assertThat(sanitized.getCookies()).isNull();
+        assertThat(sanitized.getQueryString()).isNull();
+        assertThat(sanitized.getFragment()).isNull();
+        assertThat(sanitized.getData()).isNull();
     }
 
     @Test
@@ -258,6 +300,10 @@ class SentryConfigurationTest {
         when(nestedHealth.getTransaction()).thenReturn("/actuator/health/readiness");
 
         assertThat(callback.execute(nestedHealth, hint)).isNull();
+
+        when(health.getTransaction()).thenReturn("GET /readyz", "GET /livez");
+        assertThat(callback.execute(health, hint)).isNull();
+        assertThat(callback.execute(health, hint)).isNull();
 
         SentryTransaction lookalike = Mockito.mock(SentryTransaction.class);
         when(lookalike.getTransaction()).thenReturn("GET /actuator/healthcheck");
