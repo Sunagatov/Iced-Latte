@@ -1,0 +1,38 @@
+name: Secret and private file checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Inspect new commits without exposing findings
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          TIP: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 2 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o scanner.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  scanner.tar.gz' | sha256sum -c -
+          tar xzf scanner.tar.gz gitleaks
+          cd "$GITHUB_WORKSPACE"
+          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            range="$BASE..$TIP"
+          else
+            range="$TIP^!"
+          fi
+          git ls-files -z | python3 -c '
+          import re, sys
+          private = re.compile(rb"(^|/)(\.env(\.(prod|production|local|secrets?))?|[^/]+\.(ics|jks|p12|pfx|key|logs?|dump|sqlite3?|db))$", re.I)
+          if any(map(private.search, sys.stdin.buffer.read().split(b"\0"))):
+              sys.exit("Private file type tracked. Remove it and check history.")'
+          "$RUNNER_TEMP/gitleaks" git --log-opts="$range" --redact=100 --no-banner --no-color . >/dev/null 2>&1 || {
+            echo "::error::Secret check failed. Inspect locally with Gitleaks and rotate any exposed value."
+            exit 1
+          }

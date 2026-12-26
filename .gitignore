@@ -110,3 +110,19 @@ maintaner/logs/
 /src/main/resources/stripe.yaml
 /docker-compose.override.yml
 META-INF/
+
+# Keep local credentials, exports and private runtime data out of Git.
+.env.local
+.env.prod
+.env.production
+*.ics
+*.log
+*.logs
+*.jks
+*.p12
+*.pfx
+*.key
+*.dump
+*.sqlite
+*.sqlite3
+*.db
