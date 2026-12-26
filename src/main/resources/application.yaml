@@ -83,7 +83,7 @@ spring:
     host: smtp.gmail.com
     port: 587
     username: youricedlatteshop@gmail.com
-    password: "kfcf kyba hrab nyij"   #https://support.google.com/mail/answer/7104828?hl=en&rd=3&visit_id=638195765566773400-3814427644
+    password: "REDACTED"   #https://support.google.com/mail/answer/7104828?hl=en&rd=3&visit_id=638195765566773400-3814427644
     subject:
       confirmation: "Iced Latte - Email Confirmation"
     properties:
