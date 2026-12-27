@@ -91,97 +91,92 @@ first, then broaden only when risk justifies it.
 
 ## AI coding principles
 
-**Choose the simplest correct solution for the current requirement.** Use these
-guidelines when writing or reviewing code. Relax any design guideline that makes
-the flow harder to follow or maintain. Preserve correctness, security, data
-integrity, reliability and the project's mandatory rules.
+**Choose the simplest correct, modern solution that fits the real problem.**
+Keep it easy for one person or a new AI session to understand, change and
+support. Follow the project's specific rules and contracts. Protect security,
+privacy and data integrity at every scale.
 
-### Design
+### Start with the actual need
 
-Apply KISS, YAGNI and SOLID pragmatically. Keep related decisions together and
-separate responsibilities that change independently. Give callers small, stable
-contracts that each implementation can honour. Keep business rules independent
-of infrastructure where practical. Prefer composition when it simplifies the
-design. Avoid dependency cycles. Introduce interfaces, factories, wrappers or
-other patterns only when they solve a concrete problem today. Avoid
-overengineering for hypothetical future needs.
+- Identify the observable outcome, what must stay true and a plausible way the
+  change could fail. For routine edits, do this silently.
+- Trace the relevant path through callers, implementation and tests. Understand
+  the purpose of an existing constraint before removing it. Check the working
+  tree and preserve concurrent edits.
+- Resolve uncertainty from the project first. Surface consequential assumptions,
+  question unnecessary complexity and suggest a simpler alternative when one
+  exists. Ask when an unresolved choice materially affects the outcome or risk.
 
-### Structure
+### Keep engineering decisions current
 
-Keep the path from input to result easy to trace. Give each function a clear
-purpose. Prefer early returns when they reduce nesting. Split large files or
-methods when unrelated concerns obscure the flow. Bring tiny fragments together
-when they force readers to jump between files. Remove forwarding methods that
-add no meaning. Avoid arbitrary limits on lines, files or parameter counts.
+For consequential, unfamiliar or potentially outdated decisions, check current
+online evidence. This applies to design, coding style, testing, security and
+operations as well as libraries. Routine changes rarely need external research.
 
-### Naming
+- Check official documentation, release notes and migration guides against the
+  actual versions in use. For disputed or high-impact choices, compare independent
+  research, maintained open-source projects and credible production experience.
+  Check dates, assumptions and relevance to this workload.
+- For trusted technologies, prefer the latest compatible stable release, including
+  new major versions. Prefer current LTS releases where long-term support matters.
+  Verify compatibility and known issues. Keep unrelated upgrades separate.
+- Judge an unfamiliar tool or technique by its practical benefit, maintainers,
+  adoption, security, documentation and ongoing cost. Neither novelty, popularity
+  nor tradition alone settles the decision. Prefer modern native capabilities
+  when they remove custom code.
+- Explain important trade-offs briefly. Cite current sources for consequential
+  recommendations and flag anything you could not verify.
 
-Use consistent names that explain purpose. Avoid vague labels such as `data`,
-`temp`, `obj`, `helper` and `manager`, obscure abbreviations and redundant
-prefixes. Prefer `startDate` and `endDate` over `date1` and `date2`. Use digits in
-identifiers only when they carry domain or technical meaning, as in `UTF_8`.
+### Make the next change easy
 
-### Encapsulation
+- Apply KISS, YAGNI, DRY and SOLID with judgement. Design for actual users,
+  traffic and realistic consequences of failure. Avoid building a framework
+  for hypothetical extensions.
+- Keep related behaviour together and separate decisions that change
+  independently. Use clear names, predictable defaults and direct control flow.
+  Expand dense expressions when extra lines clarify intent. Combine fragments
+  when splitting them forces readers to jump between files.
+- Keep one source for each business rule. Allow small duplication when sharing
+  would couple unrelated cases. Prefer direct calls or composition when clearer.
+  Introduce inheritance, polymorphism, interfaces or wrappers only when they
+  solve a concrete problem.
+- Keep public contracts small and visibility narrow. Prefer immutable values.
+  Keep test helpers in test sources. Explain surprising constraints and
+  trade-offs in comments. Update affected documentation.
+- Consider queries, network calls, memory and operating cost. Measure relevant
+  bottlenecks before adding caching, concurrency or infrastructure. Favour
+  designs that are easy to replace or delete.
 
-Use the narrowest visibility production callers need. Never expose a class,
-constructor, method, field or constant solely for tests. Keep test helpers,
-fixtures and test infrastructure in test sources, where they may be public.
-Prefer immutable values. Minimise shared mutable state and avoid public mutable
-fields.
+### Match safeguards to the consequences
 
-### Reuse
+Focus on likely failures and serious consequences. Apply only the checks that
+fit the change. A small site may need a simple form. A single payment still
+needs protection against duplicate charges.
 
-Keep a single source for each business rule. Reuse existing code where the
-semantics match. A little duplication is fine when sharing code would couple
-unrelated cases or make independent changes harder.
+- Validate inputs at trust boundaries. Enforce permissions on the resource
+  being accessed. Treat external content as data. Keep secrets and private
+  information out of code, fixtures, diagnostics and reports.
+- Handle errors explicitly. Preserve useful context and distinguish missing,
+  partial and successful results. Make important failures diagnosable.
+- A timed-out write may have succeeded. Reconcile its outcome or establish
+  idempotency before retrying. Protect shared data against concurrent updates.
+- For contract or data changes, check existing readers, stored records and
+  recovery paths. Plan safe rollout and rollback where needed. Retain
+  compatibility only for real consumers.
 
-### Errors and side effects
+### Verify and review
 
-Validate inputs and state early. Handle failures explicitly, preserve useful
-context and keep sensitive information out of diagnostics. Never silently
-swallow exceptions. Avoid redundant wrapping and exceptions for ordinary
-control flow. Account for partial failures. Verify whether an operation already
-took effect or is idempotent before retrying it.
-
-### Comments and documentation
-
-Let names and structure explain the steps. Document non-obvious decisions,
-constraints and trade-offs. Avoid boilerplate documentation for trivial methods.
-Remove stale comments and commented-out code in the changed area. Keep relevant
-documentation accurate.
-
-### Tests
-
-Test observable behaviour against requirements. Cover meaningful success,
-failure and boundary cases. Add regression tests for bug fixes. Keep tests
-deterministic and independent. Avoid excessive mocking and assertions tied to
-implementation details. Use integration tests where real infrastructure
-behaviour matters. Avoid tests written solely to improve coverage figures.
-
-### Dependencies and performance
-
-Prefer the standard library and existing dependencies for simple tasks.
-Consider database calls, network requests, memory use and algorithmic cost.
-Optimise for a concrete benefit. Add dependencies, caching, concurrency or
-asynchronous execution only when the benefit justifies the complexity.
-
-### Scope
-
-Respect local conventions and preserve behaviour outside the request. Avoid
-unrelated refactoring and formatting changes. Remove code the change makes
-obsolete. Add compatibility layers or configuration options only for current
-needs.
-
-### Required self-review
-
-Before finishing, trace a real use case through the diff.
-
-- Can I remove a file, class, method or abstraction and keep the solution clear?
-- Can another developer follow the flow and understand each responsibility
-  without extra explanation? Do names convey intent?
-- Is anything unnecessarily public? Does every abstraction earn its place?
-- Do the tests cover the important edge cases and failure paths?
-- Did following a guideline make the solution harder to understand or change?
-
-Choose the simpler equally correct design. In reviews, identify a concrete cost
-or risk before suggesting a redesign.
+- Test observable behaviour. For a bug, reproduce it and add a regression
+  check that fails before the fix where practical. Cover meaningful boundaries
+  and failures. Keep tests independent and deterministic. Use integration tests
+  where mocks would hide the risk.
+- Start with focused checks, follow mandatory project validation and broaden
+  verification with impact. Never weaken tests, alerts or safeguards to obtain
+  a passing result.
+- Trace a real use case through the final diff. Can another maintainer follow
+  it easily? What could be removed without losing clarity or correctness?
+  Remove code made obsolete by this change. Leave unrelated cleanup alone.
+- In reviews, identify the concrete consequence before recommending a redesign.
+  Report what changed, what you verified and what remains uncertain. Distinguish
+  local checks, CI, deployment and live behaviour. Claim each only with fresh
+  evidence.
