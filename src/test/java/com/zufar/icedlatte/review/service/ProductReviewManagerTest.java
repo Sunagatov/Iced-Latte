@@ -112,10 +112,24 @@ class ProductReviewManagerTest {
         order.verify(productReviewLikeRepository).flush();
         order.verify(reviewRepository).deleteAll(java.util.List.of(ownReview));
         order.verify(reviewRepository).flush();
-        order.verify(reviewRepository).updateLikesCount(reviewId);
-        order.verify(reviewRepository).updateDislikesCount(reviewId);
+        order.verify(reviewRepository).updateLikesCounts(java.util.List.of(reviewId));
+        order.verify(reviewRepository).updateDislikesCounts(java.util.List.of(reviewId));
         order.verify(productReviewProductGateway).refreshReviewAggregates(productId);
         verify(summaryDebouncer).schedule(productId);
+    }
+
+    @Test
+    void userDeletionWithNoVotesSkipsBatchedVoteRecountQueries() {
+        UUID userId = UUID.randomUUID();
+        when(reviewRepository.findAllByUserId(userId)).thenReturn(java.util.List.of());
+        when(productReviewLikeRepository.findAllByUserId(userId)).thenReturn(java.util.List.of());
+
+        service.removeUserReviewsAndVotes(userId);
+
+        verify(reviewRepository, never()).updateLikesCounts(any());
+        verify(reviewRepository, never()).updateDislikesCounts(any());
+        verify(reviewRepository, never()).updateLikesCount(any());
+        verify(reviewRepository, never()).updateDislikesCount(any());
     }
 
     @Test
