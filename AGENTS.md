@@ -186,3 +186,17 @@ needs protection against duplicate charges.
   Report what changed, what you verified and what remains uncertain. Distinguish
   local checks, CI, deployment and live behaviour. Claim each only with fresh
   evidence.
+
+## Public repository safety
+
+- Never write secrets or real users' private data to this repository, even
+  temporarily. This includes passwords, tokens, private keys, connection
+  strings with credentials, chat IDs, messages, contact details and dumps.
+  Keep them out of logs, screenshots, build artifacts and GitHub discussions.
+- Use secret references and inject credentials at runtime. Keep server secrets
+  out of client bundles. Use clearly fake placeholders and synthetic data in
+  examples, tests, fixtures and migrations.
+- Before committing, check staged changes and new files. Before pushing, check
+  every outgoing commit. Run the project's secret scanner if available. If in
+  doubt, stop the commit or push and report privately without quoting values.
+  Flag exposed credentials for immediate revocation and rotation.
