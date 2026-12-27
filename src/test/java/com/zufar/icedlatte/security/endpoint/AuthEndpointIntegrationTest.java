@@ -70,9 +70,20 @@ class AuthEndpointIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void crossSiteSubmissionRequiresCsrfEvenWithoutCookies() {
+        given().port(port)
+                .basePath(BASE_PATH)
+                .header("Sec-Fetch-Site", "cross-site")
+                .post("/refresh")
+                .then()
+                .statusCode(403);
+    }
+
+    @Test
     void cookieBearingWritesRequireCsrfProtection() {
         given().port(port)
                 .basePath(BASE_PATH)
+                .header("Sec-Fetch-Site", "same-origin")
                 .cookie("refreshToken", "synthetic")
                 .post("/refresh")
                 .then()

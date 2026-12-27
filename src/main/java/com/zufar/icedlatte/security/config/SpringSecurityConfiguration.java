@@ -56,11 +56,8 @@ public class SpringSecurityConfiguration {
             @Qualifier("rateLimitingFilter") final Filter rateLimitingFilter,
             final CorsConfigurationSource corsConfigurationSource) {
         return httpSecurity
-                // The frontend proxy sends bearer headers, never browser cookies.
-                // Protect unsafe direct browser requests without creating server sessions.
-                .csrf(csrf -> csrf.csrfTokenRepository(new CookieCsrfTokenRepository())
-                        .requireCsrfProtectionMatcher(request ->
-                                CsrfFilter.DEFAULT_CSRF_MATCHER.matches(request) && request.getCookies() != null))
+                .csrf(csrf -> csrf.csrfTokenRepository(new CookieCsrfTokenRepository()))
+                .addFilterBefore(new StatelessApiCsrfFilter(), CsrfFilter.class)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .headers(headers -> headers.frameOptions(HeadersConfigurer.FrameOptionsConfig::deny)
                         .httpStrictTransportSecurity(hstsConfig -> hstsConfig
