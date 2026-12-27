@@ -132,6 +132,9 @@ operations as well as libraries. Routine changes rarely need external research.
 - Apply KISS, YAGNI, DRY and SOLID with judgement. Design for actual users,
   traffic and realistic consequences of failure. Avoid building a framework
   for hypothetical extensions.
+- Prefer feature-first packages and folders when they make code easier to find.
+  A small feature can be one file. Keep flat or mixed layouts when clearer.
+  Respect project and framework conventions.
 - Keep related behaviour together and separate decisions that change
   independently. Use clear names, predictable defaults and direct control flow.
   Expand dense expressions when extra lines clarify intent. Combine fragments
@@ -174,7 +177,8 @@ needs protection against duplicate charges.
   verification with impact. Never weaken tests, alerts or safeguards to obtain
   a passing result.
 - Trace a real use case through the final diff. Can another maintainer follow
-  it easily? What could be removed without losing clarity or correctness?
+  it easily? Drop any new files, abstractions, dependencies or settings you
+  can do without while preserving clarity, intended behaviour and safeguards.
   Remove code made obsolete by this change. Leave unrelated cleanup alone.
 - In reviews, identify the concrete consequence before recommending a redesign.
   Report what changed, what you verified and what remains uncertain. Distinguish
