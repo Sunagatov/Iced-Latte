@@ -6,22 +6,20 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Duration;
 import java.util.Base64;
 
-import javax.crypto.SecretKey;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @DisplayName("JwtSigningKeys unit tests")
 class JwtSigningKeysTest {
 
-    @Test
+    @ParameterizedTest
+    @CsvSource({"32,HS256", "48,HS384", "64,HS512"})
     @DisplayName("builds separate signing keys from the configured access and refresh secrets")
-    void buildsSeparateSigningKeysFromConfiguredSecrets() {
-        String secret = Base64.getEncoder().encodeToString(new byte[64]);
-        byte[] refreshBytes = new byte[64];
+    void buildsSeparateSigningKeysFromConfiguredSecrets(int length, String algorithm) {
+        String secret = Base64.getEncoder().encodeToString(new byte[length]);
+        byte[] refreshBytes = new byte[length];
         refreshBytes[0] = 1;
         String refreshSecret = Base64.getEncoder().encodeToString(refreshBytes);
         JwtProperties properties = new JwtProperties(
@@ -41,13 +39,12 @@ class JwtSigningKeysTest {
 
         JwtSigningKeys provider = new JwtSigningKeys(properties);
 
-        SecretKey expectedAccess = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
-        SecretKey expectedRefresh = Keys.hmacShaKeyFor(Decoders.BASE64.decode(refreshSecret));
-
-        assertThat(provider.get().getEncoded()).isEqualTo(expectedAccess.getEncoded());
-        assertThat(provider.getRefresh().getEncoded()).isEqualTo(expectedRefresh.getEncoded());
+        assertThat(provider.get().getEncoded()).isEqualTo(Base64.getDecoder().decode(secret));
+        assertThat(provider.getRefresh().getEncoded())
+                .isEqualTo(Base64.getDecoder().decode(refreshSecret));
         assertThat(provider.get().getEncoded())
                 .isNotEqualTo(provider.getRefresh().getEncoded());
+        assertThat(JwtSigningKeys.algorithm(provider.get()).getName()).isEqualTo(algorithm);
         assertThat(provider.getKeyId()).isEqualTo("access-active");
         assertThat(provider.getRefreshKeyId()).isEqualTo("refresh-active");
     }
@@ -81,9 +78,30 @@ class JwtSigningKeysTest {
         JwtSigningKeys provider = new JwtSigningKeys(properties);
 
         assertThat(provider.resolveAccessVerificationKey("access-previous").getEncoded())
-                .isEqualTo(Keys.hmacShaKeyFor(previousAccessBytes).getEncoded());
+                .isEqualTo(previousAccessBytes);
         assertThat(provider.resolveRefreshVerificationKey("refresh-previous").getEncoded())
-                .isEqualTo(Keys.hmacShaKeyFor(previousRefreshBytes).getEncoded());
+                .isEqualTo(previousRefreshBytes);
+    }
+
+    @Test
+    void rejectsShortSigningKeys() {
+        var properties = new JwtProperties(
+                "Authorization",
+                Base64.getEncoder().encodeToString(new byte[31]),
+                Base64.getEncoder().encodeToString(new byte[32]),
+                Duration.ofMinutes(15),
+                Duration.ofDays(7),
+                "iced-latte",
+                "iced-latte-client",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
+        assertThatThrownBy(() -> new JwtSigningKeys(properties))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("256 bits");
     }
 
     @Test

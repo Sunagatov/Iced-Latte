@@ -145,10 +145,10 @@ mvn test
 
 | Category | Technologies |
 |---|---|
-| 💻 **Core backend** | Java 25, Spring Boot 4.1.2, Spring Framework 7, Maven |
+| 💻 **Core backend** | Java 25, Spring Boot 4.1.4, Spring Framework 7, Maven |
 | 🏗️ **Application framework** | Spring Web, Spring Security, Spring Data JPA, Spring Retry, Spring Actuator |
 | 🗄️ **Data layer** | PostgreSQL, Liquibase, Redis, Caffeine |
-| 🔒 **Authentication & security** | JWT with JJWT 0.13, Google and GitHub OAuth2, Argon2, Bouncy Castle |
+| 🔒 **Authentication & security** | JWT with Nimbus JOSE + JWT, Google and GitHub OAuth2, Argon2, Bouncy Castle |
 | ☁️ **Storage & cloud** | AWS S3 SDK 2.x, CloudFront, MinIO |
 | 💳 **Payments** | [Stripe Checkout](src/main/resources/api-specs/payment-openapi.yaml) supports up to 100 cart lines. Multiple units on one line count once. |
 | 🤖 **AI features** | LangChain4j, OpenAI-compatible APIs |

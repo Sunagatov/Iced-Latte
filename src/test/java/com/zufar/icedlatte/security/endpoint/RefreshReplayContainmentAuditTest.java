@@ -5,6 +5,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
 
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import com.zufar.icedlatte.security.jwt.config.JwtSigningKeys;
 import com.zufar.icedlatte.test.config.AuthenticatedUserIntegrationSupport;
 
 class RefreshReplayContainmentAuditTest extends AuthenticatedUserIntegrationSupport {
@@ -24,22 +29,17 @@ class RefreshReplayContainmentAuditTest extends AuthenticatedUserIntegrationSupp
     com.zufar.icedlatte.security.jwt.blacklist.JwtTokenBlacklist blacklist;
 
     @Test
-    void expiredRotatedTokenStillCommitsCompromiseContainment() {
+    void expiredRotatedTokenStillCommitsCompromiseContainment() throws Exception {
         var user = registerAndAuthenticateUser();
         var userId = users.findByEmail(user.email()).orElseThrow().getId();
         var session = sessions.findAll().stream()
                 .filter(value -> value.getUserId().equals(userId))
                 .findFirst()
                 .orElseThrow();
-        String expired = io.jsonwebtoken.Jwts.builder()
-                .header()
-                .keyId(signingKeys.getRefreshKeyId())
-                .and()
+        var claims = new JWTClaimsSet.Builder()
                 .subject(user.email())
                 .issuer(jwtProperties.issuer())
-                .audience()
-                .add(jwtProperties.audience())
-                .and()
+                .audience(jwtProperties.audience())
                 .claim(
                         com.zufar.icedlatte.security.jwt.config.JwtClaimNames.TOKEN_PURPOSE,
                         com.zufar.icedlatte.security.jwt.config.JwtClaimNames.REFRESH_TOKEN_PURPOSE)
@@ -47,9 +47,14 @@ class RefreshReplayContainmentAuditTest extends AuthenticatedUserIntegrationSupp
                 .claim(
                         com.zufar.icedlatte.security.jwt.config.JwtClaimNames.SESSION_ID,
                         session.getId().toString())
-                .expiration(java.util.Date.from(java.time.Instant.now().minusSeconds(60)))
-                .signWith(signingKeys.getRefresh())
-                .compact();
+                .expirationTime(java.util.Date.from(java.time.Instant.now().minusSeconds(60)))
+                .build();
+        var header = new JWSHeader.Builder(JwtSigningKeys.algorithm(signingKeys.getRefresh()))
+                .keyID(signingKeys.getRefreshKeyId())
+                .build();
+        var signed = new SignedJWT(header, claims);
+        signed.sign(new MACSigner(signingKeys.getRefresh()));
+        String expired = signed.serialize();
         session.setPreviousTokenHash(blacklist.hash(expired));
         sessions.saveAndFlush(session);
         given(authenticatedJsonSpec("/api/v1/auth", expired))

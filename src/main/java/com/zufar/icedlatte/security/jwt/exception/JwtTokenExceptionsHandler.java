@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.zufar.icedlatte.common.exception.ProblemType;
 import com.zufar.icedlatte.common.exception.handler.ProblemDetailFactory;
 
-import io.jsonwebtoken.ExpiredJwtException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -41,9 +40,9 @@ public class JwtTokenExceptionsHandler {
                 "Session expired. Please sign in again.");
     }
 
-    @ExceptionHandler(ExpiredJwtException.class)
+    @ExceptionHandler(JwtTokenExpiredException.class)
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
-    public ProblemDetail handleExpiredJwtException(final ExpiredJwtException exception) {
+    public ProblemDetail handleJwtTokenExpiredException(final JwtTokenExpiredException exception) {
         log.debug("auth.rejected: reason=token_expired, status=401");
         return problemDetailFactory.build(
                 ProblemType.SESSION_EXPIRED,

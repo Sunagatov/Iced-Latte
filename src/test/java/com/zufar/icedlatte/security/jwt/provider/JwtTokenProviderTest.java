@@ -15,14 +15,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import com.nimbusds.jose.crypto.MACVerifier;
+import com.nimbusds.jwt.SignedJWT;
 import com.zufar.icedlatte.security.jwt.config.JwtClaimNames;
 import com.zufar.icedlatte.security.jwt.config.JwtProperties;
 import com.zufar.icedlatte.security.jwt.config.JwtSigningKeys;
-
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
 
 @DisplayName("JwtTokenProvider unit tests")
 class JwtTokenProviderTest {
@@ -40,8 +37,8 @@ class JwtTokenProviderTest {
         JwtProperties props = properties();
         JwtSigningKeys keyProvider = new JwtSigningKeys(props);
         tokenProvider = new JwtTokenProvider(keyProvider, props);
-        signingKey = Keys.hmacShaKeyFor(Decoders.BASE64.decode(SECRET));
-        refreshSigningKey = Keys.hmacShaKeyFor(Decoders.BASE64.decode(REFRESH_SECRET));
+        signingKey = keyProvider.get();
+        refreshSigningKey = keyProvider.getRefresh();
     }
 
     private UserDetails user(String email) {
@@ -50,14 +47,14 @@ class JwtTokenProviderTest {
 
     @Test
     @DisplayName("Generated access token contains correct subject")
-    void generateTokenContainsCorrectSubject() {
+    void generateTokenContainsCorrectSubject() throws Exception {
         String token = tokenProvider.generateToken(user("alice@example.com"), UUID.randomUUID());
 
-        var jws = Jwts.parser().verifyWith(signingKey).build().parseSignedClaims(token);
-        Claims claims = jws.getPayload();
+        var jws = verified(token, signingKey);
+        var claims = jws.getJWTClaimsSet();
         assertThat(claims.getSubject()).isEqualTo("alice@example.com");
-        assertThat(claims.get(JwtClaimNames.TOKEN_PURPOSE)).isEqualTo(JwtClaimNames.ACCESS_TOKEN_PURPOSE);
-        assertThat(jws.getHeader().getKeyId()).isEqualTo("access-active");
+        assertThat(claims.getClaim(JwtClaimNames.TOKEN_PURPOSE)).isEqualTo(JwtClaimNames.ACCESS_TOKEN_PURPOSE);
+        assertThat(jws.getHeader().getKeyID()).isEqualTo("access-active");
     }
 
     @Test
@@ -80,41 +77,43 @@ class JwtTokenProviderTest {
 
     @Test
     @DisplayName("Generated refresh token contains refresh purpose")
-    void generateRefreshTokenContainsRefreshPurpose() {
+    void generateRefreshTokenContainsRefreshPurpose() throws Exception {
         String token = tokenProvider.generateRefreshToken(user("carol@example.com"), UUID.randomUUID());
 
-        var jws = Jwts.parser().verifyWith(refreshSigningKey).build().parseSignedClaims(token);
-        Claims claims = jws.getPayload();
+        var jws = verified(token, refreshSigningKey);
+        var claims = jws.getJWTClaimsSet();
 
-        assertThat(claims.get(JwtClaimNames.TOKEN_PURPOSE)).isEqualTo(JwtClaimNames.REFRESH_TOKEN_PURPOSE);
-        assertThat(jws.getHeader().getKeyId()).isEqualTo("refresh-active");
+        assertThat(claims.getClaim(JwtClaimNames.TOKEN_PURPOSE)).isEqualTo(JwtClaimNames.REFRESH_TOKEN_PURPOSE);
+        assertThat(jws.getHeader().getKeyID()).isEqualTo("refresh-active");
     }
 
     @Test
     @DisplayName("Access token with extra claims includes those claims")
-    void generateTokenWithExtraClaimsIncludesThem() {
+    void generateTokenWithExtraClaimsIncludesThem() throws Exception {
         String token = tokenProvider.generateToken(java.util.Map.of("role", "ADMIN"), user("dave@example.com"), null);
 
-        Claims claims = Jwts.parser()
-                .verifyWith(signingKey)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-        assertThat(claims.get("role")).isEqualTo("ADMIN");
+        var claims = verified(token, signingKey).getJWTClaimsSet();
+        assertThat(claims.getClaim("role")).isEqualTo("ADMIN");
     }
 
     @Test
     @DisplayName("Generated support chat websocket ticket contains support chat purpose")
-    void generateSupportChatWebSocketTicketContainsSupportChatPurpose() {
+    void generateSupportChatWebSocketTicketContainsSupportChatPurpose() throws Exception {
         String token = tokenProvider.issue("eve@example.com");
 
-        var jws = Jwts.parser().verifyWith(signingKey).build().parseSignedClaims(token);
-        Claims claims = jws.getPayload();
+        var jws = verified(token, signingKey);
+        var claims = jws.getJWTClaimsSet();
 
         assertThat(claims.getSubject()).isEqualTo("eve@example.com");
-        assertThat(claims.get(JwtClaimNames.TOKEN_PURPOSE))
+        assertThat(claims.getClaim(JwtClaimNames.TOKEN_PURPOSE))
                 .isEqualTo(JwtClaimNames.SUPPORT_CHAT_WEBSOCKET_TICKET_PURPOSE);
-        assertThat(jws.getHeader().getKeyId()).isEqualTo("access-active");
+        assertThat(jws.getHeader().getKeyID()).isEqualTo("access-active");
+    }
+
+    private static SignedJWT verified(String token, SecretKey key) throws Exception {
+        var signed = SignedJWT.parse(token);
+        assertThat(signed.verify(new MACVerifier(key))).isTrue();
+        return signed;
     }
 
     private static String refreshSecret() {

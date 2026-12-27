@@ -1,14 +1,15 @@
 package com.zufar.icedlatte.security.jwt.config;
 
 import java.util.Arrays;
+import java.util.Base64;
 
 import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
+import com.nimbusds.jose.JWSAlgorithm;
 
 @Service
 public class JwtSigningKeys {
@@ -28,13 +29,13 @@ public class JwtSigningKeys {
     private final String previousRefreshKeyId;
 
     public JwtSigningKeys(JwtProperties jwtProperties) {
-        byte[] accessKeyBytes = Decoders.BASE64.decode(jwtProperties.secret());
-        byte[] refreshKeyBytes = Decoders.BASE64.decode(jwtProperties.refreshSecret());
+        byte[] accessKeyBytes = Base64.getDecoder().decode(jwtProperties.secret());
+        byte[] refreshKeyBytes = Base64.getDecoder().decode(jwtProperties.refreshSecret());
         if (Arrays.equals(accessKeyBytes, refreshKeyBytes)) {
             throw new IllegalStateException("JWT access and refresh signing keys must be different");
         }
-        this.accessSigningKey = Keys.hmacShaKeyFor(accessKeyBytes);
-        this.refreshSigningKey = Keys.hmacShaKeyFor(refreshKeyBytes);
+        this.accessSigningKey = signingKey(accessKeyBytes);
+        this.refreshSigningKey = signingKey(refreshKeyBytes);
         this.accessKeyId = normalizeKeyId(jwtProperties.accessKeyId(), DEFAULT_ACCESS_KEY_ID);
         this.refreshKeyId = normalizeKeyId(jwtProperties.refreshKeyId(), DEFAULT_REFRESH_KEY_ID);
         this.previousAccessSigningKey = decodeOptional(jwtProperties.previousSecret());
@@ -111,11 +112,31 @@ public class JwtSigningKeys {
         }
     }
 
+    // Preserve the algorithm selected by the previous issuer for each key size.
+    private static SecretKey signingKey(byte[] key) {
+        if (key.length < 32) {
+            throw new IllegalArgumentException("JWT keys must contain at least 256 bits");
+        }
+        if (key.length >= 64) {
+            return new SecretKeySpec(key, "HmacSHA512");
+        }
+        return new SecretKeySpec(key, key.length >= 48 ? "HmacSHA384" : "HmacSHA256");
+    }
+
+    public static JWSAlgorithm algorithm(SecretKey key) {
+        return switch (key.getAlgorithm()) {
+            case "HmacSHA256" -> JWSAlgorithm.HS256;
+            case "HmacSHA384" -> JWSAlgorithm.HS384;
+            case "HmacSHA512" -> JWSAlgorithm.HS512;
+            default -> throw new IllegalArgumentException("Unsupported signing key");
+        };
+    }
+
     private static SecretKey decodeOptional(String encodedKey) {
         if (!StringUtils.hasText(encodedKey)) {
             return null;
         }
-        return Keys.hmacShaKeyFor(Decoders.BASE64.decode(encodedKey));
+        return signingKey(Base64.getDecoder().decode(encodedKey));
     }
 
     private static String normalizeKeyId(String configuredKeyId, String fallbackKeyId) {

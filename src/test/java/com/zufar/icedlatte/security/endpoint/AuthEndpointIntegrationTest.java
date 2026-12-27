@@ -70,6 +70,16 @@ class AuthEndpointIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void cookieBearingWritesRequireCsrfProtection() {
+        given().port(port)
+                .basePath(BASE_PATH)
+                .cookie("refreshToken", "synthetic")
+                .post("/refresh")
+                .then()
+                .statusCode(403);
+    }
+
+    @Test
     @DisplayName("Should initiate Google auth and redirect back with one-time token handoff code")
     void shouldInitiateGoogleAuthAndRedirectBackWithOneTimeTokenHandoffCode() {
         String callbackBase = frontendUrl + "/auth/google/callback";

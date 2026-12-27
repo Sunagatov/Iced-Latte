@@ -15,8 +15,6 @@ import org.springframework.http.ProblemDetail;
 
 import com.zufar.icedlatte.common.exception.handler.ProblemDetailFactory;
 
-import io.jsonwebtoken.ExpiredJwtException;
-
 @ExtendWith(MockitoExtension.class)
 @DisplayName("JwtTokenExceptionsHandler Tests")
 class JwtTokenExceptionsHandlerTest {
@@ -59,9 +57,9 @@ class JwtTokenExceptionsHandlerTest {
     }
 
     @Test
-    @DisplayName("Should return UNAUTHORIZED when ExpiredJwtException is thrown")
-    void shouldReturnUnauthorizedWhenExpiredJwtExceptionThrown() {
-        ExpiredJwtException exception = mock(ExpiredJwtException.class);
+    @DisplayName("Should return UNAUTHORIZED when JwtTokenExpiredException is thrown")
+    void shouldReturnUnauthorizedWhenJwtTokenExpiredExceptionThrown() {
+        JwtTokenExpiredException exception = mock(JwtTokenExpiredException.class);
         ProblemDetail expected = ProblemDetail.forStatus(401);
         when(problemDetailFactory.build(
                         "session-expired",
@@ -70,7 +68,7 @@ class JwtTokenExceptionsHandlerTest {
                         "Session expired. Please sign in again."))
                 .thenReturn(expected);
 
-        ProblemDetail result = jwtTokenExceptionsHandler.handleExpiredJwtException(exception);
+        ProblemDetail result = jwtTokenExceptionsHandler.handleJwtTokenExpiredException(exception);
 
         assertThat(result).isEqualTo(expected);
     }

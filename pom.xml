@@ -8,7 +8,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.2</version>
+        <version>4.1.4</version>
         <relativePath/>
     </parent>
 
@@ -130,7 +130,6 @@
         <postgresql.version>42.7.14</postgresql.version>
 
         <!-- ========== SPRING MANAGED DEPENDENCY OVERRIDES ========== -->
-        <tomcat.version>11.0.27</tomcat.version>
         <jackson-bom.version>3.3.0</jackson-bom.version>
         <jackson-2-bom.version>2.23.0</jackson-2-bom.version>
         <kotlin.version>2.4.21</kotlin.version>
@@ -138,7 +137,7 @@
         <opentelemetry.version>1.67.0</opentelemetry.version>
 
         <!-- ========== SECURITY VERSIONS ========== -->
-        <jjwt.version>0.13.0</jjwt.version>
+        <nimbus-jose-jwt.version>10.11.1</nimbus-jose-jwt.version>
         <spring-retry.version>2.0.13</spring-retry.version>
         <bcprov.version>1.86</bcprov.version>
 
@@ -320,21 +319,9 @@
 
         <!-- ========== SECURITY & JWT ========== -->
         <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt-api</artifactId>
-            <version>${jjwt.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt-impl</artifactId>
-            <version>${jjwt.version}</version>
-            <scope>runtime</scope>
-        </dependency>
-        <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt-jackson</artifactId>
-            <version>${jjwt.version}</version>
-            <scope>runtime</scope>
+            <groupId>com.nimbusds</groupId>
+            <artifactId>nimbus-jose-jwt</artifactId>
+            <version>${nimbus-jose-jwt.version}</version>
         </dependency>
 
         <!-- ========== SERIALIZATION & LOGGING ========== -->

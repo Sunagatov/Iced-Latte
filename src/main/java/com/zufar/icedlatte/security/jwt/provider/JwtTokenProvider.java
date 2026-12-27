@@ -13,18 +13,19 @@ import org.jspecify.annotations.NonNull;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
 import com.zufar.icedlatte.security.api.SupportChatWebSocketTicketIssuer;
 import com.zufar.icedlatte.security.jwt.config.JwtClaimNames;
 import com.zufar.icedlatte.security.jwt.config.JwtProperties;
 import com.zufar.icedlatte.security.jwt.config.JwtSigningKeys;
 import com.zufar.icedlatte.security.jwt.exception.JwtTokenException;
 
-import io.jsonwebtoken.JwtException;
-import io.jsonwebtoken.Jwts;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class JwtTokenProvider implements SupportChatWebSocketTicketIssuer {
@@ -84,24 +85,22 @@ public class JwtTokenProvider implements SupportChatWebSocketTicketIssuer {
         try {
             Instant now = Instant.now();
 
-            return Jwts.builder()
-                    .header()
-                    .keyId(keyId)
-                    .and()
-                    .claims(extraClaims)
-                    .subject(subject)
-                    .issuer(jwtProperties.issuer())
-                    .audience()
-                    .add(jwtProperties.audience())
-                    .and()
-                    .issuedAt(Date.from(now))
-                    .expiration(Date.from(now.plus(expiration)))
-                    .signWith(key)
-                    .compact();
-
-        } catch (JwtException exception) {
-            log.error("jwt.create.error: message={}", exception.getMessage(), exception);
-            throw new JwtTokenException(exception);
+            var claims = new JWTClaimsSet.Builder();
+            extraClaims.forEach(claims::claim);
+            var token = new SignedJWT(
+                    new JWSHeader.Builder(JwtSigningKeys.algorithm(key))
+                            .keyID(keyId)
+                            .build(),
+                    claims.subject(subject)
+                            .issuer(jwtProperties.issuer())
+                            .audience(jwtProperties.audience())
+                            .issueTime(Date.from(now))
+                            .expirationTime(Date.from(now.plus(expiration)))
+                            .build());
+            token.sign(new MACSigner(key));
+            return token.serialize();
+        } catch (JOSEException exception) {
+            throw new JwtTokenException("Unable to issue token", exception);
         }
     }
 }

@@ -9,18 +9,23 @@ import java.util.Optional;
 import java.util.UUID;
 
 import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
 import com.zufar.icedlatte.security.jwt.config.JwtClaimNames;
 import com.zufar.icedlatte.security.jwt.config.JwtProperties;
 import com.zufar.icedlatte.security.jwt.config.JwtSigningKeys;
 import com.zufar.icedlatte.security.jwt.exception.JwtTokenException;
-
-import io.jsonwebtoken.ExpiredJwtException;
-import io.jsonwebtoken.Jwts;
+import com.zufar.icedlatte.security.jwt.exception.JwtTokenExpiredException;
 
 @DisplayName("JwtTokenClaims unit tests")
 class JwtTokenClaimsTest {
@@ -40,10 +45,10 @@ class JwtTokenClaimsTest {
 
     @BeforeEach
     void setUp() {
-        accessKey = io.jsonwebtoken.security.Keys.hmacShaKeyFor(ACCESS_BYTES);
-        refreshKey = io.jsonwebtoken.security.Keys.hmacShaKeyFor(REFRESH_BYTES);
-        previousAccessKey = io.jsonwebtoken.security.Keys.hmacShaKeyFor(PREVIOUS_ACCESS_BYTES);
-        previousRefreshKey = io.jsonwebtoken.security.Keys.hmacShaKeyFor(PREVIOUS_REFRESH_BYTES);
+        accessKey = new SecretKeySpec(ACCESS_BYTES, "HmacSHA512");
+        refreshKey = new SecretKeySpec(REFRESH_BYTES, "HmacSHA512");
+        previousAccessKey = new SecretKeySpec(PREVIOUS_ACCESS_BYTES, "HmacSHA512");
+        previousRefreshKey = new SecretKeySpec(PREVIOUS_REFRESH_BYTES, "HmacSHA512");
         JwtProperties jwtProperties = new JwtProperties(
                 "Authorization",
                 java.util.Base64.getEncoder().encodeToString(ACCESS_BYTES),
@@ -78,7 +83,7 @@ class JwtTokenClaimsTest {
     @DisplayName("extractAccessTokenEmail preserves expired errors for legacy tokens signed with the current key")
     void extractAccessTokenEmailPreservesExpiredErrorsForLegacyCurrentKeyToken() {
         assertThatThrownBy(() -> claims.extractAccessTokenEmail(buildExpiredToken(accessKey, null)))
-                .isInstanceOf(ExpiredJwtException.class);
+                .isInstanceOf(JwtTokenExpiredException.class);
     }
 
     @Test
@@ -212,6 +217,24 @@ class JwtTokenClaimsTest {
                 .isInstanceOf(JwtTokenException.class);
     }
 
+    @Test
+    void rejectsMissingExpiryEvenWithAValidSignature() {
+        var noExpiry = new JWTClaimsSet.Builder()
+                .subject("user@example.com")
+                .issuer(ISSUER)
+                .audience(AUDIENCE)
+                .claim(JwtClaimNames.TOKEN_PURPOSE, JwtClaimNames.ACCESS_TOKEN_PURPOSE)
+                .build();
+        String token = sign(accessKey, "access-active", noExpiry);
+        assertThatThrownBy(() -> claims.extractAccessTokenEmail(token)).isInstanceOf(JwtTokenException.class);
+    }
+
+    @Test
+    void rejectsUnsupportedEncryptedTokenFormat() {
+        assertThatThrownBy(() -> claims.extractAccessTokenEmail("first.second.third.fourth.fifth"))
+                .isInstanceOf(JwtTokenException.class);
+    }
+
     private String buildToken(SecretKey key, String keyId, String sessionId, boolean includeVersion) {
         String purpose = includeVersion ? JwtClaimNames.REFRESH_TOKEN_PURPOSE : JwtClaimNames.ACCESS_TOKEN_PURPOSE;
         return buildToken(key, keyId, sessionId, includeVersion, ISSUER, AUDIENCE, purpose);
@@ -235,40 +258,40 @@ class JwtTokenClaimsTest {
             String issuer,
             String audience,
             String purpose) {
-        var builder = Jwts.builder()
-                .header()
-                .keyId(keyId)
-                .and()
+        var builder = new JWTClaimsSet.Builder()
                 .subject("user@example.com")
                 .issuer(issuer)
                 .claim(JwtClaimNames.TOKEN_PURPOSE, purpose)
-                .audience()
-                .add(audience)
-                .and()
-                .expiration(new Date(System.currentTimeMillis() + 60_000));
+                .audience(audience)
+                .expirationTime(new Date(System.currentTimeMillis() + 60_000));
         if (sessionId != null) {
             builder.claim("sid", sessionId);
         }
         if (includeVersion) {
             builder.claim("ver", 2);
         }
-        return builder.signWith(key).compact();
+        return sign(key, keyId, builder.build());
     }
 
     private String buildExpiredToken(SecretKey key, String keyId) {
-        return Jwts.builder()
-                .header()
-                .keyId(keyId)
-                .and()
+        var builder = new JWTClaimsSet.Builder()
                 .subject("user@example.com")
                 .issuer(ISSUER)
                 .claim(JwtClaimNames.TOKEN_PURPOSE, JwtClaimNames.ACCESS_TOKEN_PURPOSE)
-                .audience()
-                .add(AUDIENCE)
-                .and()
-                .expiration(new Date(System.currentTimeMillis() - 60_000))
-                .signWith(key)
-                .compact();
+                .audience(AUDIENCE)
+                .expirationTime(new Date(System.currentTimeMillis() - 60_000));
+        return sign(key, keyId, builder.build());
+    }
+
+    private String sign(SecretKey key, String keyId, JWTClaimsSet claims) {
+        var signed = new SignedJWT(
+                new JWSHeader.Builder(JWSAlgorithm.HS512).keyID(keyId).build(), claims);
+        try {
+            signed.sign(new MACSigner(key));
+            return signed.serialize();
+        } catch (JOSEException e) {
+            throw new AssertionError(e);
+        }
     }
 
     private static byte[] createBytes(int firstByte) {

@@ -8,9 +8,8 @@ import org.springframework.stereotype.Component;
 import com.zufar.icedlatte.common.exception.ProblemType;
 import com.zufar.icedlatte.security.jwt.exception.JwtTokenBlacklistedException;
 import com.zufar.icedlatte.security.jwt.exception.JwtTokenException;
+import com.zufar.icedlatte.security.jwt.exception.JwtTokenExpiredException;
 import com.zufar.icedlatte.security.signin.exception.InvalidCredentialsException;
-
-import io.jsonwebtoken.ExpiredJwtException;
 
 @Component
 public class JwtAuthenticationFailureMapper {
@@ -31,7 +30,7 @@ public class JwtAuthenticationFailureMapper {
                         "Session expired. Please sign in again.",
                         HttpServletResponse.SC_UNAUTHORIZED,
                         "TOKEN_REVOKED");
-            case ExpiredJwtException _ ->
+            case JwtTokenExpiredException _ ->
                 new JwtAuthenticationFailure(
                         ProblemType.SESSION_EXPIRED,
                         "Session expired",
