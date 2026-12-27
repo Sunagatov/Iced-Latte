@@ -164,9 +164,9 @@ public class ProductReviewManager implements ReviewMaintenanceApi {
         productReviewLikeRepository.flush();
         reviewRepository.deleteAll(reviews);
         reviewRepository.flush();
-        for (UUID reviewId : affectedReviews) {
-            reviewRepository.updateLikesCount(reviewId);
-            reviewRepository.updateDislikesCount(reviewId);
+        if (!affectedReviews.isEmpty()) {
+            reviewRepository.updateLikesCounts(affectedReviews);
+            reviewRepository.updateDislikesCounts(affectedReviews);
         }
         reviews.stream().map(ProductReview::getProductId).distinct().sorted().forEach(this::refreshReviewState);
     }

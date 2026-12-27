@@ -73,6 +73,28 @@ public interface ProductReviewRepository extends JpaRepository<ProductReview, UU
                     + "WHERE product_reviews.id = :productReviewId")
     void updateDislikesCount(final UUID productReviewId);
 
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            nativeQuery = true,
+            value = "UPDATE product_reviews pr " + "SET likes_count = ("
+                    + "SELECT count(prl.id) "
+                    + "FROM product_reviews_likes prl "
+                    + "WHERE prl.is_like = true AND prl.review_id = pr.id"
+                    + ") "
+                    + "WHERE pr.id IN (:productReviewIds)")
+    void updateLikesCounts(@Param("productReviewIds") List<UUID> productReviewIds);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            nativeQuery = true,
+            value = "UPDATE product_reviews pr " + "SET dislikes_count = ("
+                    + "SELECT count(prl.id) "
+                    + "FROM product_reviews_likes prl "
+                    + "WHERE prl.is_like = false AND prl.review_id = pr.id"
+                    + ") "
+                    + "WHERE pr.id IN (:productReviewIds)")
+    void updateDislikesCounts(@Param("productReviewIds") List<UUID> productReviewIds);
+
     @SuppressWarnings("SqlWithoutWhere")
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(
