@@ -137,8 +137,10 @@ operations as well as libraries. Routine changes rarely need external research.
   Respect project and framework conventions.
 - Keep related behaviour together and separate decisions that change
   independently. Use clear names, predictable defaults and direct control flow.
-  Expand dense expressions when extra lines clarify intent. Combine fragments
-  when splitting them forces readers to jump between files.
+  Expand dense expressions when extra lines clarify intent.
+- Review long classes, functions, components and hooks for mixed responsibilities
+  and deep nesting. Split or combine code when it makes behaviour easier to
+  follow, change or test. Never split or compress code just to meet a line count.
 - Keep one source for each business rule. Allow small duplication when sharing
   would couple unrelated cases. Prefer direct calls or composition when clearer.
   Introduce inheritance, polymorphism, interfaces or wrappers only when they
