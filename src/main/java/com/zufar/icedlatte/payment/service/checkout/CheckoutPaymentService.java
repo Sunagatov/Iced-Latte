@@ -1,7 +1,6 @@
 package com.zufar.icedlatte.payment.service.checkout;
 
 import java.net.URI;
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -12,7 +11,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.stripe.exception.StripeException;
 import com.stripe.model.checkout.Session;
-import com.stripe.param.checkout.SessionCreateParams;
 import com.zufar.icedlatte.common.exception.BadRequestException;
 import com.zufar.icedlatte.common.monitoring.AbuseSignalRecorder;
 import com.zufar.icedlatte.common.turnstile.TurnstileProperties;
@@ -20,9 +18,6 @@ import com.zufar.icedlatte.common.turnstile.TurnstileVerificationRequest;
 import com.zufar.icedlatte.common.turnstile.TurnstileVerifier;
 import com.zufar.icedlatte.openapi.dto.CheckoutResponseDto;
 import com.zufar.icedlatte.openapi.dto.CreateCheckoutRequestDto;
-import com.zufar.icedlatte.order.api.OrderSnapshot;
-import com.zufar.icedlatte.payment.converter.StripeSessionLineItemListConverter;
-import com.zufar.icedlatte.payment.dto.CheckoutPaymentSnapshot;
 import com.zufar.icedlatte.payment.dto.CheckoutPreparation;
 import com.zufar.icedlatte.payment.dto.StripeSessionResult;
 import com.zufar.icedlatte.payment.exception.StripeSessionException;
@@ -49,7 +44,6 @@ public class CheckoutPaymentService {
     private final CheckoutPaymentTransactionService txService;
     private final StripeCheckoutSessionCreator stripeSessionCreator;
     private final StripeSessionGateway stripeSessionGateway;
-    private final StripeSessionLineItemListConverter lineItemConverter;
     private final TurnstileVerifier turnstileVerifier;
     private final TurnstileProperties turnstileProperties;
     private final AbuseSignalRecorder abuseSignalRecorder;
@@ -77,23 +71,15 @@ public class CheckoutPaymentService {
         // Stage 1: DB transaction — validate, create order + payment, commit
         CheckoutPreparation prepared = prepareCheckout(userId, request, idempotencyKey);
 
-        // Idempotent retry: don't call Stripe with empty line items
-        return switch (prepared) {
-            case CheckoutPreparation.ExistingCheckout existingCheckout ->
-                resolveExistingCheckout(existingCheckout, customerEmail);
-            case CheckoutPreparation.NewCheckout newCheckout -> {
-                // Stage 2: Outside transaction — call Stripe
-                OrderSnapshot orderSnapshot = newCheckout.order();
-                StripeSessionResult stripeResult =
-                        stripeSessionCreator.create(orderSnapshot, customerEmail, newCheckout.cartItems());
+        UUID orderId = prepared.order().id();
+        if (prepared.providerSessionId() != null) {
+            return retrieveCheckout(orderId, prepared.providerSessionId());
+        }
 
-                // Stage 3: DB transaction — save Stripe details
-                txService.saveStripeDetails(newCheckout.payment().id(), stripeResult);
-
-                log.info("checkout.created: orderId={}", orderSnapshot.id());
-                yield response(orderSnapshot.id(), stripeResult);
-            }
-        };
+        StripeSessionResult stripeResult = stripeSessionCreator.create(prepared, customerEmail);
+        txService.saveStripeDetails(orderId, stripeResult);
+        log.info("checkout.created: orderId={}", orderId);
+        return response(orderId, stripeResult);
     }
 
     private CheckoutPreparation prepareCheckout(UUID userId, CreateCheckoutRequestDto request, String idempotencyKey) {
@@ -110,44 +96,25 @@ public class CheckoutPaymentService {
      * Handles idempotent retry. Session.retrieve() is a remote Stripe API call and MUST remain outside
      * any @Transactional method.
      */
-    private CheckoutResponseDto resolveExistingCheckout(
-            CheckoutPreparation.ExistingCheckout prepared, String customerEmail) {
-        CheckoutPaymentSnapshot payment = prepared.payment();
-
-        // Case A: Stripe session already created — retrieve and return URL
-        if (payment.providerSessionId() != null) {
-            try {
-                Session session = stripeSessionGateway.retrieve(payment.providerSessionId());
-                if ("expired".equals(session.getStatus())) {
-                    throw new BadRequestException(
-                            "Previous checkout session expired. Please retry with a new Idempotency-Key.");
-                }
-                if ("complete".equals(session.getStatus())) {
-                    // Session completion does not prove that payment has settled.
-                    throw new ResponseStatusException(
-                            HttpStatus.CONFLICT, "Checkout has already completed. Check the order status.");
-                }
-                if (!"open".equals(session.getStatus())) {
-                    throw new StripeSessionException("Unexpected checkout session status", null);
-                }
-                return response(
-                        prepared.order().id(), new StripeSessionResult(payment.providerSessionId(), session.getUrl()));
-            } catch (StripeException e) {
-                throw new StripeSessionException("Failed to retrieve existing session", e);
+    private CheckoutResponseDto retrieveCheckout(UUID orderId, String sessionId) {
+        try {
+            Session session = stripeSessionGateway.retrieve(sessionId);
+            if ("expired".equals(session.getStatus())) {
+                throw new BadRequestException(
+                        "Previous checkout session expired. Please retry with a new Idempotency-Key.");
             }
+            if ("complete".equals(session.getStatus())) {
+                // Session completion does not prove that payment has settled.
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT, "Checkout has already completed. Check the order status.");
+            }
+            if (!"open".equals(session.getStatus())) {
+                throw new StripeSessionException("Unexpected checkout session status", null);
+            }
+            return response(orderId, new StripeSessionResult(sessionId, session.getUrl()));
+        } catch (StripeException e) {
+            throw new StripeSessionException("Failed to retrieve existing session", e);
         }
-
-        // Case B: Order+Payment created but Stripe call failed — retry.
-        // Rebuild line items from persisted Order.items (NOT the live cart).
-        OrderSnapshot order = prepared.order();
-        List<SessionCreateParams.LineItem> lineItems =
-                order.items().stream().map(lineItemConverter::toLineItem).toList();
-
-        StripeSessionResult stripeResult = stripeSessionCreator.createFromLineItems(order, customerEmail, lineItems);
-
-        txService.saveStripeDetails(payment.id(), stripeResult);
-
-        return response(order.id(), stripeResult);
     }
 
     private static CheckoutResponseDto response(UUID orderId, StripeSessionResult stripeResult) {

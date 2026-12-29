@@ -6,26 +6,26 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.stripe.exception.StripeException;
 import com.stripe.model.checkout.Session;
 import com.stripe.param.checkout.SessionCreateParams;
-import com.zufar.icedlatte.cart.api.dto.CartItemSnapshot;
 import com.zufar.icedlatte.order.api.OrderSnapshot;
 import com.zufar.icedlatte.payment.config.StripeProperties;
 import com.zufar.icedlatte.payment.converter.StripeSessionLineItemListConverter;
+import com.zufar.icedlatte.payment.dto.CheckoutPreparation;
 import com.zufar.icedlatte.payment.dto.StripeSessionResult;
 import com.zufar.icedlatte.payment.exception.StripeSessionException;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * Creates Stripe Hosted Checkout Sessions in test mode, so no real money is charged. Receives a persisted Order, not an
  * HttpServletRequest.
  */
-@Slf4j
 @Service
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "stripe.enabled", havingValue = "true")
@@ -40,21 +40,15 @@ public class StripeCheckoutSessionCreator {
     @Value("${frontend.url}")
     private String frontendUrl;
 
-    /**
-     * Cart-based entry point (normal checkout). Converts cart items to Stripe line items, then delegates to
-     * {@link #createFromLineItems}.
-     */
-    public StripeSessionResult create(OrderSnapshot order, String customerEmail, List<CartItemSnapshot> cartItems) {
-        List<SessionCreateParams.LineItem> lineItems = lineItemConverter.toLineItems(cartItems);
-        return createFromLineItems(order, customerEmail, lineItems);
-    }
-
-    /**
-     * Core method used by both normal checkout and idempotent retry. Accepts pre-built Stripe line items so the retry
-     * path can rebuild them from the persisted Order.items snapshot without needing the original cart.
-     */
-    public StripeSessionResult createFromLineItems(
-            OrderSnapshot order, String customerEmail, List<SessionCreateParams.LineItem> lineItems) {
+    public StripeSessionResult create(CheckoutPreparation prepared, String customerEmail) {
+        // Stripe compares all parameters on replay. Do not restart the 31-minute window on retry.
+        OffsetDateTime expiry =
+                prepared.createdAt() == null ? null : prepared.createdAt().plusMinutes(31);
+        if (expiry == null || !expiry.isAfter(OffsetDateTime.now())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Checkout recovery window ended. Check the order status.");
+        }
+        OrderSnapshot order = prepared.order();
         String orderId = order.id().toString();
         String userId = order.userId().toString();
 
@@ -70,9 +64,9 @@ public class StripeCheckoutSessionCreator {
                         .putMetadata("orderId", orderId)
                         .putMetadata("userId", userId)
                         .build())
-                .addAllLineItem(lineItems)
+                .addAllLineItem(lineItemConverter.toLineItems(order.items()))
                 .addAllShippingOption(shippingOptions())
-                .setExpiresAt(OffsetDateTime.now().plusMinutes(31).toEpochSecond())
+                .setExpiresAt(expiry.toEpochSecond())
                 .build();
 
         try {

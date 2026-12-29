@@ -17,6 +17,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -187,6 +189,13 @@ class PaymentCheckoutIntegrationTest extends AuthenticatedUserIntegrationSupport
                 .findByCheckoutIdempotencyKeyAndUserId("checkout-retry-key-123", userId)
                 .orElseThrow();
         UUID persistedOrderId = failedPayment.getOrderId();
+        // A second HTTP request after a lost response must replay identical provider parameters.
+        // Cross the original second even on a fast local database.
+        org.awaitility.Awaitility.await()
+                .atMost(java.time.Duration.ofSeconds(4))
+                .until(() -> java.time.Instant.now().getEpochSecond()
+                        > failedPayment.getCreatedAt().toEpochSecond() + 1);
+        addCartItem(user, PRODUCT_ID, 1);
         assertThat(failedPayment.getProviderSessionId()).isNull();
         assertThat(failedPayment.getStatus()).isEqualTo(PaymentStatus.CREATED);
 
@@ -215,8 +224,51 @@ class PaymentCheckoutIntegrationTest extends AuthenticatedUserIntegrationSupport
                         .count())
                 .isEqualTo(1);
 
-        verify(stripeSessionGateway, times(2)).create(any(SessionCreateParams.class), anyString());
+        ArgumentCaptor<SessionCreateParams> requests = ArgumentCaptor.forClass(SessionCreateParams.class);
+        verify(stripeSessionGateway, times(2))
+                .create(requests.capture(), org.mockito.ArgumentMatchers.eq("checkout-session:" + persistedOrderId));
+        assertThat(requests.getAllValues().getLast().toMap())
+                .isEqualTo(requests.getAllValues().getFirst().toMap());
+        assertThat(requests.getValue().getExpiresAt())
+                .isEqualTo(failedPayment.getCreatedAt().plusMinutes(31).toEpochSecond());
         verify(stripeSessionGateway, times(0)).retrieve(anyString());
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = PaymentStatus.class,
+            names = {"PAID", "AWAITING_ASYNC_CONFIRMATION", "REFUNDED"})
+    void aLateSessionResponseCannotUndoAWebhook(PaymentStatus webhookStatus) throws StripeException {
+        AuthenticatedUser user = registerAndAuthenticateUser();
+        UUID userId = userLookupApi.getUserByEmail(user.email()).id();
+        addCartItem(user, PRODUCT_ID, 1);
+        String key = UUID.randomUUID().toString();
+        when(stripeSessionGateway.create(any(SessionCreateParams.class), anyString()))
+                .thenAnswer(call -> {
+                    // Another transaction committed while the checkout request was waiting on Stripe.
+                    Payment payment = paymentRepository
+                            .findByCheckoutIdempotencyKeyAndUserId(key, userId)
+                            .orElseThrow();
+                    payment.setStatus(webhookStatus);
+                    paymentRepository.saveAndFlush(payment);
+                    Session session = new Session();
+                    session.setId(sessionId);
+                    session.setUrl(checkoutUrl);
+                    return session;
+                });
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            var response = given(authenticatedJsonSpec("/api/v1/payment", user.accessToken()))
+                    .header("Idempotency-Key", key)
+                    .body(checkoutRequestJson())
+                    .post("/checkout");
+            Payment payment = paymentRepository
+                    .findByCheckoutIdempotencyKeyAndUserId(key, userId)
+                    .orElseThrow();
+            assertThat(payment.getStatus()).isEqualTo(webhookStatus);
+            assertThat(response.statusCode()).isEqualTo(409);
+        }
+        verify(stripeSessionGateway).create(any(SessionCreateParams.class), anyString());
     }
 
     private void addCartItem(AuthenticatedUser user, String productId, int quantity) {

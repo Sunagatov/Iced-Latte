@@ -34,7 +34,6 @@ import com.zufar.icedlatte.order.api.OrderSnapshot;
 import com.zufar.icedlatte.order.api.OrderStatusSnapshot;
 import com.zufar.icedlatte.order.api.dto.CheckoutOrderRequest;
 import com.zufar.icedlatte.payment.config.StripeProperties;
-import com.zufar.icedlatte.payment.dto.CheckoutPaymentSnapshot;
 import com.zufar.icedlatte.payment.dto.CheckoutPreparation;
 import com.zufar.icedlatte.payment.dto.StripeSessionResult;
 import com.zufar.icedlatte.payment.entity.Payment;
@@ -110,18 +109,16 @@ class CheckoutPaymentTransactionServiceTest {
         when(paymentRepository.saveAndFlush(any(Payment.class))).thenAnswer(inv -> {
             Payment payment = inv.getArgument(0);
             payment.setId(UUID.randomUUID());
+            payment.setCreatedAt(OffsetDateTime.now());
             return payment;
         });
         when(stripeProperties.currency()).thenReturn("usd");
 
         CheckoutPreparation result = service.prepareCheckout(USER_ID, request, IDEMPOTENCY_KEY);
 
-        assertThat(result).isInstanceOf(CheckoutPreparation.NewCheckout.class);
-        CheckoutPreparation.NewCheckout newCheckout = (CheckoutPreparation.NewCheckout) result;
         assertThat(result.order()).isEqualTo(order);
-        assertThat(result.payment().id()).isNotNull();
-        assertThat(result.payment().providerSessionId()).isNull();
-        assertThat(newCheckout.cartItems()).containsExactlyElementsOf(items);
+        assertThat(result.providerSessionId()).isNull();
+        assertThat(result.createdAt()).isNotNull();
 
         ArgumentCaptor<Payment> captor = ArgumentCaptor.forClass(Payment.class);
         verify(paymentRepository).saveAndFlush(captor.capture());
@@ -166,6 +163,7 @@ class CheckoutPaymentTransactionServiceTest {
         when(paymentRepository.saveAndFlush(any(Payment.class))).thenAnswer(inv -> {
             Payment payment = inv.getArgument(0);
             payment.setId(UUID.randomUUID());
+            payment.setCreatedAt(OffsetDateTime.now());
             return payment;
         });
         when(stripeProperties.currency()).thenReturn("usd");
@@ -204,9 +202,8 @@ class CheckoutPaymentTransactionServiceTest {
         CheckoutPreparation result = service.prepareCheckout(
                 USER_ID, new CreateCheckoutRequestDto().recipientName("A").recipientSurname("B"), IDEMPOTENCY_KEY);
 
-        assertThat(result).isInstanceOf(CheckoutPreparation.ExistingCheckout.class);
         assertThat(result.order()).isEqualTo(existingOrder);
-        assertThat(result.payment()).isEqualTo(new CheckoutPaymentSnapshot(paymentId, "cs_test_existing"));
+        assertThat(result.providerSessionId()).isEqualTo("cs_test_existing");
         verify(shoppingCartService, never()).getByUserIdOrThrow(any());
     }
 
@@ -235,7 +232,7 @@ class CheckoutPaymentTransactionServiceTest {
         CheckoutPreparation result = service.prepareCheckout(
                 USER_ID, new CreateCheckoutRequestDto().recipientName("A").recipientSurname("B"), IDEMPOTENCY_KEY);
 
-        assertThat(result).isInstanceOf(CheckoutPreparation.ExistingCheckout.class);
+        assertThat(result.order()).isEqualTo(existingOrder);
         verify(orderPaymentApi).getSnapshotWithItems(orderId);
         verify(orderPaymentApi, never()).getSnapshot(orderId);
     }
@@ -326,18 +323,33 @@ class CheckoutPaymentTransactionServiceTest {
     @Test
     @DisplayName("saveStripeDetails updates payment with session ID and status")
     void saveStripeDetails_updatesPayment() {
-        UUID paymentId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
         Payment payment =
-                Payment.builder().id(paymentId).status(PaymentStatus.CREATED).build();
+                Payment.builder().orderId(orderId).status(PaymentStatus.CREATED).build();
+        when(paymentRepository.findByOrderIdForUpdate(orderId)).thenReturn(Optional.of(payment));
 
-        when(paymentRepository.findById(paymentId)).thenReturn(Optional.of(payment));
-        when(paymentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-
-        service.saveStripeDetails(paymentId, new StripeSessionResult("cs_test_123", "https://checkout.stripe.com/..."));
+        service.saveStripeDetails(orderId, new StripeSessionResult("cs_test_123", "https://checkout.stripe.com/..."));
 
         assertThat(payment.getProviderSessionId()).isEqualTo("cs_test_123");
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.STRIPE_SESSION_CREATED);
-        verify(paymentRepository).save(payment);
+    }
+
+    @Test
+    void repeatedAttachmentCannotReplaceAnExistingSession() {
+        UUID orderId = UUID.randomUUID();
+        Payment payment = Payment.builder()
+                .orderId(orderId)
+                .status(PaymentStatus.STRIPE_SESSION_CREATED)
+                .providerSessionId("cs_test_123")
+                .build();
+        when(paymentRepository.findByOrderIdForUpdate(orderId)).thenReturn(Optional.of(payment));
+        service.saveStripeDetails(orderId, new StripeSessionResult("cs_test_123", "https://checkout.stripe.test/same"));
+
+        assertThatThrownBy(() -> service.saveStripeDetails(
+                        orderId,
+                        new StripeSessionResult("cs_test_different", "https://checkout.stripe.test/different")))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        assertThat(payment.getProviderSessionId()).isEqualTo("cs_test_123");
     }
 
     private static CartItemSnapshot cartItem(BigDecimal price) {

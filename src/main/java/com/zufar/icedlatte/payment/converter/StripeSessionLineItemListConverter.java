@@ -2,13 +2,13 @@ package com.zufar.icedlatte.payment.converter;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Comparator;
 import java.util.List;
 
 import org.springframework.stereotype.Component;
 
 import com.stripe.param.checkout.SessionCreateParams;
-import com.zufar.icedlatte.cart.api.dto.CartItemSnapshot;
-import com.zufar.icedlatte.order.api.OrderSnapshot;
+import com.zufar.icedlatte.order.api.OrderSnapshot.OrderItemSnapshot;
 import com.zufar.icedlatte.payment.config.StripeProperties;
 
 import lombok.RequiredArgsConstructor;
@@ -20,25 +20,17 @@ public class StripeSessionLineItemListConverter {
 
     private final StripeProperties stripeProperties;
 
-    public List<SessionCreateParams.LineItem> toLineItems(List<CartItemSnapshot> shoppingCartItems) {
-        return shoppingCartItems.stream().map(this::toLineItem).toList();
+    public List<SessionCreateParams.LineItem> toLineItems(List<OrderItemSnapshot> items) {
+        // Fetch joins may return the same rows in a different order on recovery.
+        return items.stream()
+                .sorted(Comparator.comparing(OrderItemSnapshot::productName)
+                        .thenComparing(OrderItemSnapshot::productPrice)
+                        .thenComparingInt(OrderItemSnapshot::productsQuantity))
+                .map(this::toLineItem)
+                .toList();
     }
 
-    public SessionCreateParams.LineItem toLineItem(CartItemSnapshot shoppingCartItem) {
-        return SessionCreateParams.LineItem.builder()
-                .setQuantity((long) shoppingCartItem.productQuantity())
-                .setPriceData(SessionCreateParams.LineItem.PriceData.builder()
-                        .setCurrency(stripeProperties.currency())
-                        .setUnitAmount(
-                                toStripeUnitAmount(shoppingCartItem.product().price()))
-                        .setProductData(SessionCreateParams.LineItem.PriceData.ProductData.builder()
-                                .setName(shoppingCartItem.product().name())
-                                .build())
-                        .build())
-                .build();
-    }
-
-    public SessionCreateParams.LineItem toLineItem(OrderSnapshot.OrderItemSnapshot item) {
+    private SessionCreateParams.LineItem toLineItem(OrderItemSnapshot item) {
         return SessionCreateParams.LineItem.builder()
                 .setQuantity((long) item.productsQuantity())
                 .setPriceData(SessionCreateParams.LineItem.PriceData.builder()

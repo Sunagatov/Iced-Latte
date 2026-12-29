@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,8 +28,6 @@ import com.zufar.icedlatte.openapi.dto.CheckoutResponseDto;
 import com.zufar.icedlatte.openapi.dto.CreateCheckoutRequestDto;
 import com.zufar.icedlatte.order.api.OrderSnapshot;
 import com.zufar.icedlatte.order.api.OrderStatusSnapshot;
-import com.zufar.icedlatte.payment.converter.StripeSessionLineItemListConverter;
-import com.zufar.icedlatte.payment.dto.CheckoutPaymentSnapshot;
 import com.zufar.icedlatte.payment.dto.CheckoutPreparation;
 import com.zufar.icedlatte.payment.dto.StripeSessionResult;
 import com.zufar.icedlatte.security.api.CurrentUserProvider;
@@ -53,10 +52,6 @@ class CheckoutPaymentServiceTest {
     @Mock
     @SuppressWarnings("unused")
     private StripeSessionGateway stripeSessionGateway;
-
-    @Mock
-    @SuppressWarnings("unused")
-    private StripeSessionLineItemListConverter lineItemConverter;
 
     @Mock
     private TurnstileVerifier turnstileVerifier;
@@ -103,17 +98,15 @@ class CheckoutPaymentServiceTest {
     void checkout_idempotencyCollision_returnsExistingCheckout() {
         UUID userId = UUID.randomUUID();
         UUID orderId = UUID.randomUUID();
-        UUID paymentId = UUID.randomUUID();
-        CheckoutPaymentSnapshot payment = new CheckoutPaymentSnapshot(paymentId, null);
         OrderSnapshot order = new OrderSnapshot(
                 orderId, userId, OrderStatusSnapshot.PENDING_PAYMENT, BigDecimal.TEN, null, List.of());
-        CheckoutPreparation existing = new CheckoutPreparation.ExistingCheckout(order, payment);
+        CheckoutPreparation existing = new CheckoutPreparation(order, null, OffsetDateTime.now());
 
         when(currentUserProvider.get()).thenReturn(new CurrentUserSnapshot(userId, "user@example.com"));
         when(txService.prepareCheckout(userId, request, "same-key"))
                 .thenThrow(new DataIntegrityViolationException("duplicate key"));
         when(txService.findExistingCheckout(userId, "same-key")).thenReturn(Optional.of(existing));
-        when(stripeSessionCreator.createFromLineItems(eq(order), eq("user@example.com"), eq(List.of())))
+        when(stripeSessionCreator.create(existing, "user@example.com"))
                 .thenReturn(new StripeSessionResult("cs_test_1", "https://checkout.stripe.test/session"));
 
         CheckoutResponseDto response = service.checkout(request, "same-key");
@@ -122,7 +115,7 @@ class CheckoutPaymentServiceTest {
         assertThat(response.getCheckoutUrl()).isEqualTo(URI.create("https://checkout.stripe.test/session"));
         verify(txService)
                 .saveStripeDetails(
-                        paymentId, new StripeSessionResult("cs_test_1", "https://checkout.stripe.test/session"));
+                        orderId, new StripeSessionResult("cs_test_1", "https://checkout.stripe.test/session"));
         verify(abuseSignalRecorder).record("checkout", "idempotency_collision");
         verifyNoInteractions(turnstileVerifier);
     }
@@ -134,17 +127,15 @@ class CheckoutPaymentServiceTest {
         request.setTurnstileToken("turnstile-token");
         UUID userId = UUID.randomUUID();
         UUID orderId = UUID.randomUUID();
-        UUID paymentId = UUID.randomUUID();
-        CheckoutPaymentSnapshot payment = new CheckoutPaymentSnapshot(paymentId, null);
         OrderSnapshot order = new OrderSnapshot(
                 orderId, userId, OrderStatusSnapshot.PENDING_PAYMENT, BigDecimal.TEN, null, List.of());
-        CheckoutPreparation existing = new CheckoutPreparation.ExistingCheckout(order, payment);
+        CheckoutPreparation existing = new CheckoutPreparation(order, null, OffsetDateTime.now());
 
         when(currentUserProvider.get()).thenReturn(new CurrentUserSnapshot(userId, "user@example.com"));
         when(txService.prepareCheckout(userId, request, "same-key"))
                 .thenThrow(new DataIntegrityViolationException("duplicate key"));
         when(txService.findExistingCheckout(userId, "same-key")).thenReturn(Optional.of(existing));
-        when(stripeSessionCreator.createFromLineItems(eq(order), eq("user@example.com"), eq(List.of())))
+        when(stripeSessionCreator.create(existing, "user@example.com"))
                 .thenReturn(new StripeSessionResult("cs_test_1", "https://checkout.stripe.test/session"));
 
         service.checkout(request, "same-key", "203.0.113.10");

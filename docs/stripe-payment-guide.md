@@ -146,18 +146,7 @@ Stripe offers three integration approaches. Understanding the tradeoffs is a com
 
 ### Step 1 — User clicks "Place order"
 
-The frontend generates a UUID idempotency key and calls the backend:
-
-```typescript
-// useCheckoutForm.ts
-const idempotencyKey = crypto.randomUUID()
-const checkout = await createCheckout(
-  { recipientName, recipientSurname, recipientPhone, address },
-  idempotencyKey,
-)
-```
-
-The cart is **not** cleared here. If the user closes the Stripe tab, the cart must still be intact.
+On explicit submission the frontend sends a UUID in the `Idempotency-Key` header. An unchanged attempt can reuse a pending key, including after a same-tab reload. See Layer 1 for the recovery boundary. The cart stays intact until payment confirmation.
 
 ### Step 2 — Backend runs Transaction A (Order + Payment creation)
 
@@ -182,8 +171,8 @@ Payment payment = Payment.builder()
 ```java
 // CheckoutPaymentService.checkout() — NOT @Transactional
 CheckoutPreparation prepared = txService.prepareCheckout(...);  // TX A
-StripeSessionResult stripeResult = stripeSessionCreator.create(...);  // No TX
-txService.saveStripeDetails(prepared.payment().getId(), stripeResult);  // TX B
+StripeSessionResult stripeResult = stripeSessionCreator.create(prepared, customerEmail);  // No TX
+txService.saveStripeDetails(prepared.order().id(), stripeResult);  // TX B
 ```
 
 **Why outside the transaction?** This is a critical design decision. The Stripe API call is a network round-trip (100-500ms). Holding a database transaction open during a network call:
@@ -197,6 +186,8 @@ txService.saveStripeDetails(prepared.payment().getId(), stripeResult);  // TX B
 
 ### Step 4 — Backend runs Transaction B (save Stripe session ID)
 
+After Stripe responds, lock the payment row by order ID using the same query as the webhooks. An identical attachment is harmless. Reject a different session or a payment that has already advanced. Only an open payment without a session reaches these assignments.
+
 ```java
 // CheckoutPaymentTransactionService.saveStripeDetails() — @Transactional
 payment.setProviderSessionId(stripeResult.sessionId());
@@ -206,7 +197,7 @@ payment.setStatus(PaymentStatus.STRIPE_SESSION_CREATED);
 ### Step 5 — Frontend redirects to Stripe
 
 ```typescript
-window.location.href = checkout.checkoutUrl  // Full-page redirect
+redirectToHostedCheckout(checkout.checkoutUrl) // Validate the origin and path first
 ```
 
 ### Step 6 — User pays on Stripe's hosted page
@@ -299,18 +290,11 @@ Idempotency means "doing the same thing twice produces the same result." In paym
 const idempotencyKey = crypto.randomUUID()
 ```
 
-The mounted checkout form generates a UUID per attempt and sends it as the `Idempotency-Key` header. It blocks overlapping submissions and reuses the key for an unchanged attempt after a timeout, server failure or checkout conflict. Renewing the verification token alone does not change the key. Reloading the page loses that in-memory key.
+The form blocks overlapping submissions. After a timeout, server error or conflict it keeps the same key for the same account, cart and delivery request. Renewing a challenge or receiving a verification failure does not change the shopping intent. A completed handoff to hosted checkout or a definitive checkout rejection clears the pending browser record.
+
+For an account with a stable ID, the tab keeps one pending UUID and a digest of the intent in session storage. The form never writes the delivery fields, email or challenge token to that record. When storage or browser digest support is unavailable, only the mounted form can recover the attempt. Closing the tab, changing accounts or changing the intent can end recovery. Reopening checkout never submits a request on its own.
 
 ### Layer 2 — Application-Level Check
-
-```java
-Payment existing = paymentRepository
-    .findByCheckoutIdempotencyKeyAndUserId(idempotencyKey, userId)
-    .orElse(null);
-if (existing != null) {
-    return resolveExistingCheckout(prepared, user.getEmail());
-}
-```
 
 The lookup is scoped to the authenticated user. When an existing payment has a provider session ID, the backend retrieves the [Stripe session](https://docs.stripe.com/api/checkout/sessions/object) outside the transaction. Only an open session can supply a hosted checkout URL.
 
@@ -344,7 +328,9 @@ RequestOptions options = RequestOptions.builder()
 Session session = Session.create(params, options);
 ```
 
-[Stripe compares request parameters](https://docs.stripe.com/api/idempotent_requests) for the same key while it is retained. If the provider accepted creation but the local session ID was never saved, replay can fail because the creation request recalculates `expires_at`. The order snapshot preserves items, but does not persist the exact provider request. Check the original order and provider session before attempting a replacement. A gateway mock cannot prove provider recovery across this failure window.
+[Stripe compares request parameters](https://docs.stripe.com/api/idempotent_requests) while it retains the key. On both first creation and retry, the backend builds line items from the same order snapshot and sorts by product name, price and quantity. It sets `expires_at` to the payment creation time plus 31 minutes. A retry never extends that deadline. A missing creation time or elapsed window without a saved session returns HTTP 409 for order review.
+
+[Stripe requires at least 30 minutes](https://docs.stripe.com/api/checkout/sessions/create) when creating a new session. If Stripe never received the first call, a delayed first delivery may fall below this minimum. A previously accepted call can instead be replayed under its original key. Email, currency, shipping configuration or return URL changes can still cause a parameter mismatch. An earlier application version may also have used a different expiry or row order. Check the order and provider state before replacing an uncertain attempt. The integration tests use a gateway double and cannot demonstrate provider acceptance.
 
 ### Layer 5 — Webhook Event Deduplication
 
@@ -755,10 +741,10 @@ if (!stripeAmount.equals(payment.getAmountMinor())
 
 | Failure Point | What Happens | Recovery |
 |---------------|-------------|----------|
-| App crashes after TX A, before Stripe call | Order + Payment exist, no Stripe session | Idempotent retry: detects missing `providerSessionId`, rebuilds line items from `Order.items`, creates Stripe session |
-| App crashes after Stripe call, before TX B | Order + Payment exist, Stripe session exists but ID not saved locally | Idempotent retry: same as above. Stripe deduplicates via `idempotencyKey("checkout-session:" + orderId)` |
-| Stripe API timeout | No session created | Client gets error, retries with same idempotency key → normal flow |
-| Stripe API returns error | No session created | `StripeSessionCreationException` → 502 Bad Gateway to client |
+| App crashes after TX A, before Stripe call | Order + Payment exist, no Stripe session | Retry with the original key within the creation window described in Layer 4 |
+| App crashes after Stripe call, before TX B | Order + Payment exist, Stripe session exists but ID not saved locally | Replay with the original parameters and key under the Layer 4 limits |
+| Stripe API timeout | Outcome unknown | Keep the key and reconcile the original attempt |
+| Stripe API returns error | No usable redirect | `StripeSessionException` → 502 Bad Gateway. Retain the key |
 | User abandons Stripe page | Session expires after 31 min | `checkout.session.expired` webhook → EXPIRED + PAYMENT_EXPIRED |
 | Webhook arrives but business TX fails | Event marked RETRYABLE_FAILED | Stripe retries (got non-200). Next attempt re-acquires the event. |
 | Webhook arrives but event marking fails | Event stuck in PROCESSING | Subsequent Stripe retry sees PROCESSING → skips. Needs manual cleanup or TTL-based reset. |
@@ -1001,7 +987,7 @@ payment/
 │   ├── PaymentRepository.java           — Pessimistic locking queries
 │   └── StripeWebhookEventRepository.java
 ├── converter/
-│   └── StripeSessionLineItemListConverter.java — MapStruct cart→Stripe
+│   └── StripeSessionLineItemListConverter.java — Order snapshot to Stripe
 └── exception/
     ├── StripeSessionCreationException.java
     ├── PaymentEventProcessingException.java
@@ -1061,9 +1047,9 @@ Every pattern used in the payment integration, with the specific class that impl
 **Where:** `OrderCreator.createPendingPaymentOrder()`
 **What:** Cart items are copied into `OrderItem` entities at checkout time. The order is a frozen snapshot — immune to subsequent cart modifications or price changes.
 
-### MapStruct Converter
-**Where:** `StripeSessionLineItemListConverter`
-**What:** Compile-time code generation for mapping `ShoppingCartItemDto` → Stripe `SessionCreateParams.LineItem`. Includes custom `@Named` method for dollar-to-cents conversion.
+### Stripe line item converter
+
+`StripeSessionLineItemListConverter` maps saved order items to Stripe line items in stable order and converts decimal prices to minor units without rounding.
 
 ### Domain Events
 **Where:** `OrderStatusTransitioner` publishes `OrderStatusChangedEvent`

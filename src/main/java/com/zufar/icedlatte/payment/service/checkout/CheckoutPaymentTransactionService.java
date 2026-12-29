@@ -5,8 +5,10 @@ import java.math.RoundingMode;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.zufar.icedlatte.cart.api.CartCheckoutApi;
 import com.zufar.icedlatte.cart.api.dto.CartSnapshot;
@@ -16,10 +18,10 @@ import com.zufar.icedlatte.openapi.dto.CreateCheckoutRequestDto;
 import com.zufar.icedlatte.order.api.OrderCheckoutApi;
 import com.zufar.icedlatte.order.api.OrderPaymentApi;
 import com.zufar.icedlatte.order.api.OrderSnapshot;
+import com.zufar.icedlatte.order.api.OrderStatusSnapshot;
 import com.zufar.icedlatte.order.api.dto.CheckoutOrderRequest;
 import com.zufar.icedlatte.order.api.dto.OrderAddressRequest;
 import com.zufar.icedlatte.payment.config.StripeProperties;
-import com.zufar.icedlatte.payment.dto.CheckoutPaymentSnapshot;
 import com.zufar.icedlatte.payment.dto.CheckoutPreparation;
 import com.zufar.icedlatte.payment.dto.StripeSessionResult;
 import com.zufar.icedlatte.payment.entity.Payment;
@@ -79,7 +81,7 @@ public class CheckoutPaymentTransactionService {
                 .build();
         payment = paymentRepository.saveAndFlush(payment);
 
-        return new CheckoutPreparation.NewCheckout(order, toSnapshot(payment), cart.items());
+        return new CheckoutPreparation(order, null, payment.getCreatedAt());
     }
 
     @Transactional(readOnly = true)
@@ -87,32 +89,54 @@ public class CheckoutPaymentTransactionService {
         return paymentRepository
                 .findByCheckoutIdempotencyKeyAndUserId(idempotencyKey, userId)
                 .map(existing -> {
-                    // Do NOT read the live cart — it may be deleted after successful payment.
+                    requireOpenPayment(existing);
                     // Use fetch join when Stripe session wasn't created yet — retry path needs Order.items.
                     OrderSnapshot order = (existing.getProviderSessionId() == null
                             ? orderPaymentApi.getSnapshotWithItems(existing.getOrderId())
                             : orderPaymentApi.getSnapshot(existing.getOrderId()));
                     log.info("checkout.idempotent_hit: orderId={}", order.id());
-                    return new CheckoutPreparation.ExistingCheckout(order, toSnapshot(existing));
+                    if (order.status() != OrderStatusSnapshot.PENDING_PAYMENT) {
+                        throw checkoutConflict();
+                    }
+                    return new CheckoutPreparation(order, existing.getProviderSessionId(), existing.getCreatedAt());
                 });
     }
 
     @Transactional
-    public void saveStripeDetails(UUID paymentId, StripeSessionResult stripeResult) {
-        Payment payment = paymentRepository.findById(paymentId).orElseThrow();
+    public void saveStripeDetails(UUID orderId, StripeSessionResult stripeResult) {
+        // Use the same row lock as webhooks, only after the remote call has returned.
+        Payment payment = paymentRepository.findByOrderIdForUpdate(orderId).orElseThrow();
+        requireOpenPayment(payment);
+        if (payment.getProviderSessionId() != null) {
+            if (!payment.getProviderSessionId().equals(stripeResult.sessionId())) {
+                throw checkoutConflict();
+            }
+            return;
+        }
         payment.setProviderSessionId(stripeResult.sessionId());
         payment.setStatus(PaymentStatus.STRIPE_SESSION_CREATED);
-        paymentRepository.save(payment);
+    }
+
+    private static void requireOpenPayment(Payment payment) {
+        if (payment.getStatus() == PaymentStatus.EXPIRED) {
+            throw new BadRequestException(
+                    "Previous checkout session expired. Please retry with a new Idempotency-Key.");
+        }
+        if (payment.getStatus() != PaymentStatus.CREATED
+                && payment.getStatus() != PaymentStatus.STRIPE_SESSION_CREATED) {
+            throw checkoutConflict();
+        }
+    }
+
+    private static ResponseStatusException checkoutConflict() {
+        return new ResponseStatusException(
+                HttpStatus.CONFLICT, "Checkout has already progressed. Check the order status.");
     }
 
     private long toMinorUnits(BigDecimal amount) {
         return amount.multiply(BigDecimal.valueOf(100))
                 .setScale(0, RoundingMode.HALF_UP)
                 .longValueExact();
-    }
-
-    private CheckoutPaymentSnapshot toSnapshot(Payment payment) {
-        return new CheckoutPaymentSnapshot(payment.getId(), payment.getProviderSessionId());
     }
 
     private static CheckoutOrderRequest toCheckoutOrderRequest(CreateCheckoutRequestDto request) {
