@@ -183,7 +183,8 @@ class SyncBrowserIntegrationTest extends AuthenticatedUserIntegrationSupport {
                 stdin.write(mapper.writeValueAsString(
                         Map.of("url", url, "output", output.toString(), "accounts", accounts)));
             }
-            assertThat(browser.waitFor(180, TimeUnit.SECONDS))
+            // Both viewport suites share this process, including cold Next.js route compilation.
+            assertThat(browser.waitFor(5, TimeUnit.MINUTES))
                     .as("browser completed; see target/sync-browser/browser.log")
                     .isTrue();
             assertThat(browser.exitValue())
