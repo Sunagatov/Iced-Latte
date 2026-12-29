@@ -15,6 +15,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -37,8 +39,8 @@ import com.zufar.icedlatte.user.api.UserLookupApi;
 class PaymentCheckoutIntegrationTest extends AuthenticatedUserIntegrationSupport {
 
     private static final String PRODUCT_ID = "418499f3-d951-40bf-9414-5cb90ab21ecb";
-    private static final String STRIPE_SESSION_ID = "cs_test_checkout_123";
-    private static final String CHECKOUT_URL = "https://checkout.stripe.test/session/cs_test_checkout_123";
+    private final String sessionId = "cs_test_checkout_" + UUID.randomUUID();
+    private final String checkoutUrl = "https://checkout.stripe.test/session/" + sessionId;
     private static final String RETRY_SESSION_ID = "cs_test_checkout_retry_456";
     private static final String RETRY_CHECKOUT_URL = "https://checkout.stripe.test/session/cs_test_checkout_retry_456";
 
@@ -59,17 +61,51 @@ class PaymentCheckoutIntegrationTest extends AuthenticatedUserIntegrationSupport
     @BeforeEach
     void setUpStripeGateway() throws StripeException {
         Session createdSession = new Session();
-        createdSession.setId(STRIPE_SESSION_ID);
-        createdSession.setUrl(CHECKOUT_URL);
+        createdSession.setId(sessionId);
+        createdSession.setUrl(checkoutUrl);
 
         Session retrievedSession = new Session();
-        retrievedSession.setId(STRIPE_SESSION_ID);
-        retrievedSession.setUrl(CHECKOUT_URL);
+        retrievedSession.setId(sessionId);
+        retrievedSession.setUrl(checkoutUrl);
         retrievedSession.setStatus("open");
 
         when(stripeSessionGateway.create(any(SessionCreateParams.class), anyString()))
                 .thenReturn(createdSession);
-        when(stripeSessionGateway.retrieve(STRIPE_SESSION_ID)).thenReturn(retrievedSession);
+        when(stripeSessionGateway.retrieve(sessionId)).thenReturn(retrievedSession);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"complete,409", "expired,400", "open,502"})
+    void checkoutRetryWithoutARedirectCannotStartAnotherPayment(String status, int expectedStatus)
+            throws StripeException {
+        AuthenticatedUser user = registerAndAuthenticateUser();
+        addCartItem(user, PRODUCT_ID, 1);
+        String key = UUID.randomUUID().toString();
+        UUID orderId = UUID.fromString(given(authenticatedJsonSpec("/api/v1/payment", user.accessToken()))
+                .header("Idempotency-Key", key)
+                .body(checkoutRequestJson())
+                .post("/checkout")
+                .then()
+                .statusCode(200)
+                .extract()
+                .path("orderId"));
+
+        Session session = new Session();
+        session.setId(sessionId);
+        session.setStatus(status);
+        when(stripeSessionGateway.retrieve(sessionId)).thenReturn(session);
+
+        given(authenticatedJsonSpec("/api/v1/payment", user.accessToken()))
+                .header("Idempotency-Key", key)
+                .body(checkoutRequestJson())
+                .post("/checkout")
+                .then()
+                .statusCode(expectedStatus);
+
+        verify(stripeSessionGateway, times(1)).create(any(SessionCreateParams.class), anyString());
+        verify(stripeSessionGateway).retrieve(sessionId);
+        assertThat(paymentRepository.findByOrderId(orderId).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.STRIPE_SESSION_CREATED);
     }
 
     @Test
@@ -99,16 +135,16 @@ class PaymentCheckoutIntegrationTest extends AuthenticatedUserIntegrationSupport
 
         UUID orderId = UUID.fromString(firstResponse.getString("orderId"));
         assertThat(secondResponse.getString("orderId")).isEqualTo(orderId.toString());
-        assertThat(firstResponse.getString("stripeSessionId")).isEqualTo(STRIPE_SESSION_ID);
-        assertThat(secondResponse.getString("stripeSessionId")).isEqualTo(STRIPE_SESSION_ID);
-        assertThat(firstResponse.getString("checkoutUrl")).isEqualTo(CHECKOUT_URL);
-        assertThat(secondResponse.getString("checkoutUrl")).isEqualTo(CHECKOUT_URL);
+        assertThat(firstResponse.getString("stripeSessionId")).isEqualTo(sessionId);
+        assertThat(secondResponse.getString("stripeSessionId")).isEqualTo(sessionId);
+        assertThat(firstResponse.getString("checkoutUrl")).isEqualTo(checkoutUrl);
+        assertThat(secondResponse.getString("checkoutUrl")).isEqualTo(checkoutUrl);
 
         Payment payment = paymentRepository
                 .findByCheckoutIdempotencyKeyAndUserId("checkout-key-123", userId)
                 .orElseThrow();
         assertThat(payment.getOrderId()).isEqualTo(orderId);
-        assertThat(payment.getProviderSessionId()).isEqualTo(STRIPE_SESSION_ID);
+        assertThat(payment.getProviderSessionId()).isEqualTo(sessionId);
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.STRIPE_SESSION_CREATED);
         assertThat(payment.getCurrency()).isEqualTo("usd");
         assertThat(payment.getAmountMinor())
@@ -120,7 +156,7 @@ class PaymentCheckoutIntegrationTest extends AuthenticatedUserIntegrationSupport
                 .isEqualTo(1);
 
         verify(stripeSessionGateway, times(1)).create(any(SessionCreateParams.class), anyString());
-        verify(stripeSessionGateway, times(1)).retrieve(STRIPE_SESSION_ID);
+        verify(stripeSessionGateway, times(1)).retrieve(sessionId);
     }
 
     @Test

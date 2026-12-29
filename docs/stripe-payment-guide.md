@@ -279,7 +279,7 @@ There are two saga styles:
 | Async payment fails (bank transfer rejected) | `checkout.session.async_payment_failed` → Payment(FAILED), Order(PAYMENT_FAILED) |
 | Amount mismatch detected | Payment(RECONCILIATION_FAILED) — requires human investigation, no auto-compensation |
 | App crashes between TX A and Stripe call | Idempotent retry rebuilds from Order.items snapshot |
-| App crashes between Stripe call and TX B | Idempotent retry detects missing session ID, retries Stripe (Stripe deduplicates) |
+| App crashes between Stripe call and TX B | Rebuild from order items and reuse the Stripe key. See Layer 4 for parameter matching and the remaining recovery limit. |
 
 ### What's Missing for a Full Saga
 
@@ -299,7 +299,7 @@ Idempotency means "doing the same thing twice produces the same result." In paym
 const idempotencyKey = crypto.randomUUID()
 ```
 
-The frontend generates a UUID per checkout attempt and sends it as an `Idempotency-Key` HTTP header. If the browser retries (network timeout, double-click), the same key is sent.
+The mounted checkout form generates a UUID per attempt and sends it as the `Idempotency-Key` header. It blocks overlapping submissions and reuses the key for an unchanged attempt after a timeout, server failure or checkout conflict. Renewing the verification token alone does not change the key. Reloading the page loses that in-memory key.
 
 ### Layer 2 — Application-Level Check
 
@@ -312,7 +312,16 @@ if (existing != null) {
 }
 ```
 
-The backend checks if this key was already used by this user. If so, it returns the existing order instead of creating a new one.
+The lookup is scoped to the authenticated user. When an existing payment has a provider session ID, the backend retrieves the [Stripe session](https://docs.stripe.com/api/checkout/sessions/object) outside the transaction. Only an open session can supply a hosted checkout URL.
+
+| Retrieved session | Checkout response | Next step |
+| --- | --- | --- |
+| Open with a URL | 200 | Resume the existing checkout. |
+| Complete | 409 | Check order history. Payment can still be processing. |
+| Expired | 400 | A fresh attempt needs a new key. |
+| Open without a URL or unknown status | 502 | Retain the key. Do not create a second order. |
+
+Retrieval alone does not mark the order paid. The webhook and reconciliation paths remain responsible for payment state.
 
 ### Layer 3 — Database Unique Index
 
@@ -335,7 +344,7 @@ RequestOptions options = RequestOptions.builder()
 Session session = Session.create(params, options);
 ```
 
-Stripe itself deduplicates. If the same `orderId` is sent twice, Stripe returns the same session. This is the third line of defense — even if our application creates duplicate Payment records (shouldn't happen, but defense in depth), Stripe won't create duplicate charges.
+[Stripe compares request parameters](https://docs.stripe.com/api/idempotent_requests) for the same key while it is retained. If the provider accepted creation but the local session ID was never saved, replay can fail because the creation request recalculates `expires_at`. The order snapshot preserves items, but does not persist the exact provider request. Check the original order and provider session before attempting a replacement. A gateway mock cannot prove provider recovery across this failure window.
 
 ### Layer 5 — Webhook Event Deduplication
 
@@ -1133,7 +1142,7 @@ Eventually consistent between local DB and Stripe. During the consistency window
 
 ### "How do you handle partial failures in the checkout flow?"
 
-The checkout is a 3-stage saga: TX A → Stripe API → TX B. If the app crashes between stages, the idempotent retry path detects the incomplete state (missing `providerSessionId`) and resumes from where it left off. Stripe's own idempotency key prevents duplicate sessions.
+The checkout is a 3-stage saga: TX A → Stripe API → TX B. If the app crashes between stages, the idempotent retry path detects the incomplete state (missing `providerSessionId`) and resumes from where it left off. The Stripe key is reused subject to the matching and retention limits in Layer 4.
 
 ---
 

@@ -60,7 +60,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CheckoutResponseDto"
         "400":
-          description: "Validation error (empty cart, more than 100 cart lines, invalid address)"
+          description: "Validation error (empty cart, more than 100 cart lines, invalid address) or expired checkout session"
           content:
             application/json:
               schema:
@@ -71,6 +71,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "The checkout session has completed. Check order status before attempting checkout again. Payment may still be processing."
+        "502":
+          description: "The provider could not supply a usable checkout session. Retain the same idempotency key for retries."
 
   /api/v1/payment/checkout/{orderId}/status:
     get:

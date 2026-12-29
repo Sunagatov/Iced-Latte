@@ -6,7 +6,9 @@ import java.util.UUID;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.stripe.exception.StripeException;
 import com.stripe.model.checkout.Session;
@@ -88,15 +90,8 @@ public class CheckoutPaymentService {
                 // Stage 3: DB transaction — save Stripe details
                 txService.saveStripeDetails(newCheckout.payment().id(), stripeResult);
 
-                log.info(
-                        "checkout.created: orderId={}, stripeSessionId={}",
-                        orderSnapshot.id(),
-                        stripeResult.sessionId());
-
-                yield new CheckoutResponseDto()
-                        .orderId(orderSnapshot.id())
-                        .stripeSessionId(stripeResult.sessionId())
-                        .checkoutUrl(URI.create(stripeResult.checkoutUrl()));
+                log.info("checkout.created: orderId={}", orderSnapshot.id());
+                yield response(orderSnapshot.id(), stripeResult);
             }
         };
     }
@@ -106,7 +101,7 @@ public class CheckoutPaymentService {
             return txService.prepareCheckout(userId, request, idempotencyKey);
         } catch (DataIntegrityViolationException e) {
             abuseSignalRecorder.record("checkout", "idempotency_collision");
-            log.info("checkout.idempotency_collision: userId={}, key={}", userId, idempotencyKey);
+            log.info("checkout.idempotency_collision");
             return txService.findExistingCheckout(userId, idempotencyKey).orElseThrow(() -> e);
         }
     }
@@ -127,10 +122,16 @@ public class CheckoutPaymentService {
                     throw new BadRequestException(
                             "Previous checkout session expired. Please retry with a new Idempotency-Key.");
                 }
-                return new CheckoutResponseDto()
-                        .orderId(prepared.order().id())
-                        .stripeSessionId(payment.providerSessionId())
-                        .checkoutUrl(URI.create(session.getUrl()));
+                if ("complete".equals(session.getStatus())) {
+                    // Session completion does not prove that payment has settled.
+                    throw new ResponseStatusException(
+                            HttpStatus.CONFLICT, "Checkout has already completed. Check the order status.");
+                }
+                if (!"open".equals(session.getStatus())) {
+                    throw new StripeSessionException("Unexpected checkout session status", null);
+                }
+                return response(
+                        prepared.order().id(), new StripeSessionResult(payment.providerSessionId(), session.getUrl()));
             } catch (StripeException e) {
                 throw new StripeSessionException("Failed to retrieve existing session", e);
             }
@@ -146,8 +147,12 @@ public class CheckoutPaymentService {
 
         txService.saveStripeDetails(payment.id(), stripeResult);
 
+        return response(order.id(), stripeResult);
+    }
+
+    private static CheckoutResponseDto response(UUID orderId, StripeSessionResult stripeResult) {
         return new CheckoutResponseDto()
-                .orderId(order.id())
+                .orderId(orderId)
                 .stripeSessionId(stripeResult.sessionId())
                 .checkoutUrl(URI.create(stripeResult.checkoutUrl()));
     }

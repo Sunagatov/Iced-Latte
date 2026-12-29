@@ -1,10 +1,11 @@
 package com.zufar.icedlatte.payment.dto;
 
-import java.util.Objects;
+import com.zufar.icedlatte.payment.exception.StripeSessionException;
 
 public record StripeSessionResult(String sessionId, String checkoutUrl) {
     public StripeSessionResult {
-        Objects.requireNonNull(sessionId, "sessionId");
-        Objects.requireNonNull(checkoutUrl, "checkoutUrl");
+        if (sessionId == null || sessionId.isBlank() || checkoutUrl == null || checkoutUrl.isBlank()) {
+            throw new StripeSessionException("Missing hosted checkout session ID or URL", null);
+        }
     }
 }

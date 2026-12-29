@@ -92,7 +92,7 @@ public class CheckoutPaymentTransactionService {
                     OrderSnapshot order = (existing.getProviderSessionId() == null
                             ? orderPaymentApi.getSnapshotWithItems(existing.getOrderId())
                             : orderPaymentApi.getSnapshot(existing.getOrderId()));
-                    log.info("checkout.idempotent_hit: userId={}, key={}", userId, idempotencyKey);
+                    log.info("checkout.idempotent_hit: orderId={}", order.id());
                     return new CheckoutPreparation.ExistingCheckout(order, toSnapshot(existing));
                 });
     }
