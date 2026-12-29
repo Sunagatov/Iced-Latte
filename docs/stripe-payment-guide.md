@@ -327,18 +327,9 @@ Session session = Session.create(params, options);
 
 ### Layer 5 — Webhook Event Deduplication
 
-```java
-// StripeWebhookEventTransactionService.tryInsertNewEvent()
-StripeWebhookEvent event = StripeWebhookEvent.builder()
-    .stripeEventId(eventId)  // Stripe's globally unique event ID
-    .status(WebhookEventStatus.PROCESSING)
-    .build();
-webhookEventRepository.save(event);  // PK constraint = dedup
-```
+Stripe assigns event IDs. With an assigned ID and no version field, [Spring Data JPA can merge an existing entity](https://docs.spring.io/spring-data/jpa/reference/jpa/entity-persistence.html). That can reopen a processed event.
 
-Stripe may send the same webhook event multiple times (at-least-once delivery). The `stripe_webhook_events` table uses Stripe's event ID as the primary key. Attempting to INSERT a duplicate throws a constraint violation → event is skipped.
-
-This is the **insert-first deduplication pattern**: try to insert, catch the constraint violation. It's simpler and more race-condition-safe than the alternative (SELECT then INSERT, which has a TOCTOU gap).
+`StripeWebhookEventRecorder.tryAcquire` uses one [PostgreSQL conditional insert](https://www.postgresql.org/docs/current/sql-insert.html). A new ID claims the delivery. For an existing ID the type must match and the row must be retryable or still processing after five minutes. An accepted retry renews `received_at` and clears the prior failure reason. A duplicate that affects zero rows skips the business handler. A database error propagates for retry.
 
 ### Layer 6 — Terminal State Guard
 
@@ -412,13 +403,11 @@ POST /api/v1/payment/stripe/webhook
   │     Stripe-Signature header verified against STRIPE_WEBHOOK_SECRET
   │     Invalid → 400 (reject immediately, don't record)
   │
-  ├─ 2. Acquire event (insert-first dedup)
-  │     INSERT stripe_webhook_events (stripe_event_id, status=PROCESSING)
-  │     ├─ Success → new event, proceed
-  │     ├─ PK violation + status=PROCESSED → duplicate, return 200
-  │     ├─ PK violation + status=RETRYABLE_FAILED → re-acquire for retry
-  │     └─ PK violation + status=PROCESSING → another instance handling it, return 200
-  │
+  ├─ 2. Claim delivery by event ID
+  │     INSERT ... ON CONFLICT DO UPDATE ... WHERE ...
+  │     ├─ One row changed → process delivery
+  │     └─ No rows changed → skip duplicate
+
   ├─ 3. Process business logic (@Transactional)
   │     SELECT payment FOR UPDATE (pessimistic lock)
   │     Check terminal state guard
@@ -474,9 +463,9 @@ try {
 Event status updates use `@Transactional(propagation = REQUIRES_NEW)`:
 
 ```java
-// StripeWebhookEventTransactionService
+// StripeWebhookEventRecorder
 @Transactional(propagation = Propagation.REQUIRES_NEW)
-public boolean tryInsertNewEvent(String eventId, String eventType) { ... }
+public boolean tryAcquire(String eventId, String eventType) { ... }
 
 @Transactional(propagation = Propagation.REQUIRES_NEW)
 public void markProcessed(String eventId) { ... }
@@ -517,7 +506,7 @@ STRIPE_SESSION_CREATED ───────────────────
   * = terminal state (isTerminal() returns true)
 ```
 
-**Terminal states are immutable.** Once a payment reaches PAID, FAILED, EXPIRED, REFUNDED, or RECONCILIATION_FAILED, no webhook can change it. This is enforced by `PaymentStatus.isTerminal()` — checked at the top of every webhook handler.
+**Terminal states block checkout replay.** A confirmed full refund can still move a paid payment to REFUNDED through the dedicated refund handler.
 
 **Why RECONCILIATION_FAILED is terminal:** An amount mismatch between Stripe and our database is a serious integrity issue. It could indicate tampering, a bug, or a race condition with price changes. Auto-recovery would be dangerous — it requires human investigation.
 
@@ -573,7 +562,7 @@ A payment can be PAID while the order is still being SHIPPED. A payment can be R
 |--------|----------|-----------|
 | **Payment** | Pessimistic (`findByOrderIdForUpdate`) | Multiple webhook events can target the same order simultaneously. `completed` + `async_payment_succeeded` might arrive at the same time with different event IDs. Pessimistic locking serializes them — one waits for the other. |
 | **Order** | Optimistic (`@Version`) | Order status transitions are sequential in normal flow. Concurrent transitions are rare. Optimistic locking avoids the overhead of row-level locks for the common case. |
-| **StripeWebhookEvent** | Insert-first (PK constraint) | Not traditional locking. The PRIMARY KEY constraint acts as a mutex — only one INSERT succeeds, duplicates get a constraint violation. |
+| **StripeWebhookEvent** | Conditional insert | PostgreSQL serializes competing claims for the same ID. |
 
 ### Why Not Optimistic for Payment?
 
@@ -614,26 +603,7 @@ public class PaymentService {
 }
 ```
 
-Iced Latte uses two solutions:
-
-**Solution 1 — Separate bean (used for checkout and webhooks):**
-```java
-// CheckoutPaymentService (non-TX coordinator)
-//   → calls CheckoutPaymentTransactionService (TX methods)
-// StripeWebhookEventRecorder (non-TX coordinator)
-//   → calls StripeWebhookEventTransactionService (REQUIRES_NEW methods)
-```
-
-**Solution 2 — TransactionTemplate (used for status polling):**
-```java
-// PaymentStatusService.syncPaidStatus()
-transactionTemplate.executeWithoutResult(status -> {
-    Payment locked = paymentRepository.findByOrderIdForUpdate(orderId).orElse(null);
-    // ... update payment and order ...
-});
-```
-
-Both are valid. Separate beans are clearer for complex flows. TransactionTemplate is simpler for single methods.
+The coordinators call separate Spring beans through their transactional proxies. Checkout uses `CheckoutPaymentTransactionService`. Webhooks use `StripeWebhookEventRecorder` for event claims and outcomes. Polling delegates paid sessions to `PaymentConfirmationService` after the network call.
 
 ### Transaction Boundary Map
 
@@ -645,9 +615,9 @@ Both are valid. Separate beans are clearer for complex flows. TransactionTemplat
 | Webhook event insert | `REQUIRES_NEW` | Must commit independently of business TX |
 | Webhook business logic | `@Transactional` | Must atomically update Payment + Order + delete cart |
 | Webhook event status update | `REQUIRES_NEW` | Must commit even if business TX rolls back |
-| Status sync fallback | `TransactionTemplate` | Programmatic TX to avoid self-invocation |
+| Status sync fallback | `@Transactional` | Payment confirmation runs after retrieval |
 
-### Why Three Transactions for Checkout?
+### Why Two Transactions for Checkout?
 
 The checkout flow uses TX A → No TX → TX B instead of one big transaction:
 
@@ -692,7 +662,7 @@ The system prioritizes **Availability** and **Partition tolerance** over strong 
 - **Partition tolerance:** If the network between our app and Stripe is partitioned, the webhook won't arrive. The polling fallback (`Session.retrieve()`) provides eventual reconciliation.
 - **Consistency:** Eventual, not strong. During the consistency window, our DB shows PENDING_PAYMENT while Stripe shows PAID.
 
-### Three Reconciliation Mechanisms
+### Payment reconciliation
 
 **1. Webhook (primary):** Stripe pushes state changes to our backend. This is the fastest path — typically arrives within seconds of payment.
 
@@ -724,7 +694,7 @@ if (!stripeAmount.equals(payment.getAmountMinor())
 
 **Why persist instead of throw?** Throwing inside a `@Transactional` method would roll back the transaction, losing the RECONCILIATION_FAILED status. By persisting and returning normally, the transaction commits and the failure is recorded for investigation.
 
-> **Interview tip:** "Our system is eventually consistent between the local database and Stripe. We have three reconciliation mechanisms: webhooks as the primary path, on-demand polling as a fallback, and a scheduled job for comprehensive reconciliation. Each path runs the same amount verification to catch discrepancies."
+> **Interview tip:** "Our system is eventually consistent between the local database and Stripe. We use webhooks as the primary path and on-demand polling as a fallback. Each path runs the same amount verification to catch discrepancies."
 
 ---
 
@@ -740,20 +710,16 @@ if (!stripeAmount.equals(payment.getAmountMinor())
 | Stripe API returns error | No usable redirect | `StripeSessionException` → 502 Bad Gateway. Retain the key |
 | User abandons Stripe page | Session expires after 31 min | `checkout.session.expired` webhook → EXPIRED + PAYMENT_EXPIRED |
 | Webhook arrives but business TX fails | Event marked RETRYABLE_FAILED | Stripe retries (got non-200). Next attempt re-acquires the event. |
-| Webhook arrives but event marking fails | Event stuck in PROCESSING | Subsequent Stripe retry sees PROCESSING → skips. Needs manual cleanup or TTL-based reset. |
+| Webhook arrives but event marking fails | Event may remain in PROCESSING | A redelivery can reclaim stale processing after five minutes. |
 | Amount mismatch in webhook | RECONCILIATION_FAILED (terminal) | Requires human investigation. No auto-recovery. |
 | Two webhooks for same order arrive simultaneously | Pessimistic lock serializes them | Second webhook waits, then checks terminal state → skips if already PAID |
 | Webhook signature invalid | Rejected with 400 | No event recorded. Could be an attacker or misconfigured secret. |
 | Database down during webhook | Exception propagates | Stripe gets 500, retries later |
 | Stripe down during status polling | `Session.retrieve()` throws | Caught, logged as warning, status returned as-is from DB |
 
-### The "Stuck PROCESSING" Edge Case
+### Interrupted processing
 
-If the app crashes after inserting a webhook event (status=PROCESSING) but before processing it, the event is stuck. Subsequent Stripe retries see PROCESSING and skip it (assuming another instance is handling it).
-
-**Current mitigation:** None — requires manual intervention.
-
-**Production fix:** Add a TTL check: if an event has been PROCESSING for more than N minutes, treat it as RETRYABLE_FAILED and re-acquire it. This could be a scheduled job or a check in the `tryAcquire` logic.
+A redelivery can claim a processing event after five minutes. Recovery requires another delivery. If processing lasts longer than five minutes, the original handler and a retry can overlap. Payment locks and state checks still matter. A delayed failure cannot replace a processed event.
 
 ---
 
@@ -865,7 +831,7 @@ const POLL_INTERVAL_MS = 2000
 
 **Tradeoffs:**
 - Simple implementation — no WebSocket or SSE infrastructure
-- Bounded — max 10 seconds of polling, then shows "pending" with a link to orders
+- Bounded — five two-second waits plus request time, then shows "pending" with a link to orders
 - Abort-safe — `AbortController` cancels in-flight requests on component unmount
 - No exponential backoff — fixed 2s interval (acceptable for 5 retries)
 
@@ -959,8 +925,7 @@ payment/
 │   ├── StripeSessionResult              — Value object (sessionId + URL)
 │   ├── StripeWebhookService             — Webhook pipeline coordinator (non-TX)
 │   ├── StripeWebhookBusinessProcessor   — Webhook business logic (TX)
-│   ├── StripeWebhookEventRecorder       — Event dedup coordinator (non-TX)
-│   ├── StripeWebhookEventTransactionService — Event dedup (REQUIRES_NEW TX)
+│   ├── StripeWebhookEventRecorder       — Event claims and outcomes (REQUIRES_NEW)
 │   └── PaymentStatusService             — Polling + reconciliation fallback
 ├── entity/
 │   ├── Payment.java                     — JPA entity
@@ -996,21 +961,21 @@ Every pattern used in the payment integration, with the specific class that impl
 **Where:** `StripeCheckoutSessionCreator`
 **What:** Translates domain concepts (Order, cart items) into Stripe SDK parameters. Isolates the rest of the codebase from Stripe's API surface. If Stripe changes their API, only this class changes.
 
-### Insert-First Deduplication
-**Where:** `StripeWebhookEventTransactionService`
-**What:** Attempts INSERT with the event ID as PK. Constraint violation = duplicate. Simpler and more race-safe than SELECT-then-INSERT (which has a TOCTOU gap).
+### Conditional event claims
+**Where:** `StripeWebhookEventRecorder` and `StripeWebhookEventRepository`
+**What:** Claim a new or retryable delivery atomically and skip active and completed duplicates.
 
 ### State Machine with Guards
 **Where:** `PaymentStatus.isTerminal()`, `OrderStatusTransitioner.TRANSITIONS`
-**What:** Explicit enumeration of valid state transitions. Terminal states are immutable. Guards enforce business rules (cancellation deadline, owner-only refund).
+**What:** Explicit enumeration of valid state transitions. Guards enforce business rules (cancellation deadline, owner-only refund).
 
 ### Transaction Script with Separated Bean
-**Where:** `CheckoutPaymentTransactionService`, `StripeWebhookEventTransactionService`
+**Where:** `CheckoutPaymentTransactionService`, `StripeWebhookEventRecorder`
 **What:** Transactional methods extracted into separate beans to avoid Spring's self-invocation trap. The coordinator bean is non-transactional and calls the TX bean through the Spring proxy.
 
-### Programmatic Transaction (TransactionTemplate)
-**Where:** `PaymentStatusService.syncPaidStatus()`
-**What:** Alternative to the separated-bean pattern. Uses `TransactionTemplate` for a single method that needs a transaction within a non-transactional class.
+### Payment confirmation
+**Where:** `PaymentConfirmationService.confirmPaid()`
+**What:** Webhooks and authenticated polling use the same transaction for amount checks and payment confirmation.
 
 ### Feature Toggle (Container-Level)
 **Where:** `@ConditionalOnProperty(name = "stripe.enabled")` on `PaymentEndpoint`, `CheckoutPaymentService`, `StripeCheckoutSessionCreator`, `StripeWebhookService`
@@ -1070,7 +1035,7 @@ Every pattern used in the payment integration, with the specific class that impl
 
 ### Horizontal Scaling Gotcha
 
-With multiple instances, two instances might receive the same webhook event simultaneously (Stripe doesn't guarantee single delivery). The insert-first dedup handles this — only one INSERT succeeds, the other gets a constraint violation. The pessimistic lock on the Payment row handles different events for the same order arriving at different instances.
+With multiple instances, two instances might receive the same webhook event simultaneously (Stripe doesn't guarantee single delivery). The conditional insert allows only one worker to claim a fresh event. The pessimistic lock on the Payment row handles different events for the same order arriving at different instances.
 
 ---
 
@@ -1093,7 +1058,7 @@ Seven layers of idempotency: client-generated key, application-level check, data
 
 ### "What happens if the webhook doesn't arrive?"
 
-Three fallback mechanisms: (1) Stripe retries for up to 3 days, (2) the success page polling endpoint calls `Session.retrieve()` directly as a sync fallback, (3) a scheduled reconciliation job (production) scans stale payments.
+Stripe can retry webhook delivery. On-demand status polling can retrieve a saved session. Missing session IDs need separate investigation.
 
 ### "How do you prevent race conditions?"
 
@@ -1105,11 +1070,11 @@ Two-phase commit (2PC/XA) across PostgreSQL and Stripe is not possible — Strip
 
 ### "How do you ensure exactly-once processing?"
 
-Stripe delivers at-least-once. We convert to effectively-once through: (1) event dedup table with insert-first pattern, (2) pessimistic lock on payment row, (3) terminal state guard. The combination ensures each payment state change happens exactly once.
+Stripe can deliver events more than once. Conditional event claims, payment row locks and state checks limit duplicate effects. A crash between business commit and event acknowledgement can still cause another processing attempt.
 
 ### "What's your consistency model?"
 
-Eventually consistent between local DB and Stripe. During the consistency window (between Stripe payment and webhook arrival), our DB is stale. Three reconciliation mechanisms close the gap: webhook (primary), polling fallback (on-demand), scheduled job (comprehensive).
+Eventually consistent between local DB and Stripe. During the consistency window (between Stripe payment and webhook arrival), our DB is stale. Webhooks and on-demand polling can close the gap when the session is known. There is no scheduled Stripe reconciliation job.
 
 ### "How do you handle partial failures in the checkout flow?"
 
@@ -1226,7 +1191,7 @@ Full list: https://docs.stripe.com/testing#cards
 | **Terminal state** | A state that cannot be changed by subsequent events (PAID, FAILED, EXPIRED, REFUNDED, RECONCILIATION_FAILED). |
 | **Reconciliation** | Verifying that two systems agree on the same data. Here: checking Stripe's amount matches our local record. |
 | **Anti-corruption layer** | A translation layer that isolates your domain from an external system's API surface. |
-| **Insert-first dedup** | Attempting INSERT with a unique constraint; catching the violation means duplicate. Race-safe alternative to SELECT-then-INSERT. |
+| **Event claim** | A conditional insert grants one delivery permission to proceed. |
 | **BFF (Backend for Frontend)** | A server-side proxy that sits between the browser and the backend API, handling auth, CORS, and input sanitization. |
 | **SAQ-A** | The simplest PCI DSS self-assessment questionnaire, applicable when card data never touches your systems. |
 | **Snapshot semantics** | Copying data at a point in time so subsequent changes don't affect the copy. Cart items are snapshot into order items. |

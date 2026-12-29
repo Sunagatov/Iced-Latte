@@ -1,34 +1,44 @@
 package com.zufar.icedlatte.payment.service.webhook;
 
-import org.springframework.dao.DataIntegrityViolationException;
+import java.time.OffsetDateTime;
+
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.zufar.icedlatte.payment.entity.WebhookEventStatus;
+import com.zufar.icedlatte.payment.repository.StripeWebhookEventRepository;
 
 import lombok.RequiredArgsConstructor;
 
-/**
- * Non-transactional coordinator for webhook event deduplication. Delegates to
- * {@link StripeWebhookEventTransactionService} so that each REQUIRES_NEW transaction goes through the Spring proxy.
- */
+/** Commit each delivery claim and outcome independently of the webhook business transaction. */
 @Service
 @RequiredArgsConstructor
 public class StripeWebhookEventRecorder {
 
-    private final StripeWebhookEventTransactionService txService;
+    private final StripeWebhookEventRepository repository;
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean tryAcquire(String eventId, String eventType) {
-        try {
-            txService.insertNewEvent(eventId, eventType);
-            return true;
-        } catch (DataIntegrityViolationException _) {
-            return txService.tryReacquireRetryableEvent(eventId);
-        }
+        return repository.claimDelivery(eventId, eventType) == 1;
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void markProcessed(String eventId) {
-        txService.markProcessed(eventId);
+        repository.findByIdForUpdate(eventId).ifPresent(e -> {
+            e.setStatus(WebhookEventStatus.PROCESSED);
+            e.setProcessedAt(OffsetDateTime.now());
+        });
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void markRetryableFailed(String eventId, String reason) {
-        txService.markRetryableFailed(eventId, reason);
+        repository.findByIdForUpdate(eventId).ifPresent(e -> {
+            if (e.getStatus() == WebhookEventStatus.PROCESSED) {
+                return;
+            }
+            e.setStatus(WebhookEventStatus.RETRYABLE_FAILED);
+            e.setFailureReason(reason != null ? reason.substring(0, Math.min(reason.length(), 2000)) : null);
+        });
     }
 }
