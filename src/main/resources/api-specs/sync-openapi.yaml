@@ -92,6 +92,11 @@ components:
         type:
           type: string
         payload:
+          description: >
+            For cart add and merge, each item requires an integer productQuantity
+            from 1 to 99. Duplicate product IDs are combined only after validation.
+            The combined quantity including the saved cart cannot exceed 99.
+            Any invalid row rejects the entire command.
           type: object
           additionalProperties: true
     SyncSnapshot:

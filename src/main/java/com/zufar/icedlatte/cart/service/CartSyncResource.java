@@ -37,22 +37,7 @@ public class CartSyncResource implements SyncResource {
                     .collect(
                             Collectors.toMap(item -> item.getProductInfo().getId(), item -> item.getProductQuantity()));
             if (type.equals("add") || type.equals("merge")) {
-                Map<UUID, Integer> additions = additions(payload);
-                Set<UUID> found = products.findExistingProductIds(additions.keySet());
-                List<Conflict> conflicts = new ArrayList<>();
-                additions.forEach((id, quantity) -> {
-                    if (!found.contains(id))
-                        conflicts.add(new Conflict(
-                                id.toString(),
-                                "PRODUCT_UNAVAILABLE",
-                                "This product is no longer available. Remove it from the guest draft."));
-                    else if (quantity < 1 || quantity > 99 || quantities.getOrDefault(id, 0) + quantity > 99)
-                        conflicts.add(new Conflict(
-                                id.toString(),
-                                "QUANTITY_LIMIT",
-                                "Combined quantity must be at most 99. Reduce this guest quantity."));
-                });
-                return conflicts;
+                return validateAdditions(payload, quantities);
             }
             if (type.equals("adjust")) {
                 UUID id = uuid(payload.path("productId"));
@@ -67,7 +52,7 @@ public class CartSyncResource implements SyncResource {
             else if (type.equals("remove-slots")) ids(payload.path("slotIds"));
             else return List.of(new Conflict(null, "INVALID_COMMAND", "Unsupported cart operation."));
             return List.of();
-        } catch (IllegalArgumentException | ArithmeticException ex) {
+        } catch (IllegalArgumentException ex) {
             return List.of(new Conflict(null, "INVALID_COMMAND", "Invalid cart operation payload."));
         }
     }
@@ -76,7 +61,7 @@ public class CartSyncResource implements SyncResource {
     public void apply(UUID userId, String type, JsonNode payload) {
         if (type.equals("add") || type.equals("merge")) {
             var items = additions(payload).entrySet().stream()
-                    .map(item -> new AddCartItemRequest(item.getKey(), item.getValue()))
+                    .map(item -> new AddCartItemRequest(item.getKey(), total(item.getValue())))
                     .collect(Collectors.toSet());
             carts.addItemsToCart(userId, items);
         } else if (type.equals("adjust")) {
@@ -100,13 +85,40 @@ public class CartSyncResource implements SyncResource {
         }
     }
 
-    private static Map<UUID, Integer> additions(JsonNode payload) {
+    private List<Conflict> validateAdditions(JsonNode payload, Map<UUID, Integer> quantities) {
+        var additions = additions(payload);
+        Set<UUID> found = products.findExistingProductIds(additions.keySet());
+        List<Conflict> conflicts = new ArrayList<>();
+        additions.forEach((id, rows) -> {
+            if (!found.contains(id)) {
+                conflicts.add(new Conflict(
+                        id.toString(),
+                        "PRODUCT_UNAVAILABLE",
+                        "This product is no longer available. Remove it from the guest draft."));
+            } else if (rows.stream().anyMatch(quantity -> quantity < 1 || quantity > 99)
+                    || quantities.getOrDefault(id, 0) + total(rows) > 99) {
+                conflicts.add(new Conflict(
+                        id.toString(),
+                        "QUANTITY_LIMIT",
+                        "Each quantity must be between 1 and 99 and the combined quantity must not exceed 99."));
+            }
+        });
+        return conflicts;
+    }
+
+    private static Map<UUID, List<Integer>> additions(JsonNode payload) {
         JsonNode items = payload.path("items");
         if (!items.isArray() || items.isEmpty() || items.size() > 1000) throw new IllegalArgumentException();
-        Map<UUID, Integer> result = new HashMap<>();
-        items.forEach(item ->
-                result.merge(uuid(item.path("productId")), integer(item.path("productQuantity")), Math::addExact));
+        Map<UUID, List<Integer>> result = new HashMap<>();
+        for (JsonNode item : items) {
+            UUID id = uuid(item.path("productId"));
+            result.computeIfAbsent(id, ignored -> new ArrayList<>()).add(integer(item.path("productQuantity")));
+        }
         return result;
+    }
+
+    private static int total(List<Integer> quantities) {
+        return quantities.stream().mapToInt(Integer::intValue).sum();
     }
 
     private static UUID uuid(JsonNode value) {

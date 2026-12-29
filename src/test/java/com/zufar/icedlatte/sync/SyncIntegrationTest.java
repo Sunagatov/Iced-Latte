@@ -66,6 +66,55 @@ class SyncIntegrationTest extends AuthenticatedUserIntegrationSupport {
     }
 
     @Test
+    void duplicateCartRowsCannotMaskInvalidQuantitiesOrPartiallyApplyAMerge() {
+        var user = registerAndAuthenticateUser();
+        String owner = owner(user);
+        long initial = revision(user, "cart");
+        for (String type : List.of("add", "merge")) {
+            for (int invalid : List.of(-1, 0)) {
+                var request = command(
+                        owner,
+                        initial,
+                        type,
+                        Map.of(
+                                "items",
+                                List.of(
+                                        Map.of("productId", B, "productQuantity", 1),
+                                        Map.of("productId", A, "productQuantity", 2),
+                                        Map.of("productId", A, "productQuantity", invalid))));
+                for (int attempt = 0; attempt < 2; attempt++) {
+                    send(user, "cart", request)
+                            .then()
+                            .statusCode(200)
+                            .body("outcome", equalTo("REJECTED"))
+                            .body("code", equalTo("QUANTITY_LIMIT"))
+                            .body("snapshot.data.productsQuantity", equalTo(0));
+                }
+                assertThat(revision(user, "cart")).isEqualTo(initial);
+            }
+        }
+        var valid = command(
+                owner,
+                initial,
+                "merge",
+                Map.of(
+                        "items",
+                        List.of(
+                                Map.of("productId", A, "productQuantity", 49),
+                                Map.of("productId", A, "productQuantity", 50))));
+        send(user, "cart", valid)
+                .then()
+                .statusCode(200)
+                .body("outcome", equalTo("APPLIED"))
+                .body("snapshot.data.productsQuantity", equalTo(99));
+        send(user, "cart", command(owner, revision(user, "cart"), "add", items(A, 1)))
+                .then()
+                .statusCode(200)
+                .body("code", equalTo("QUANTITY_LIMIT"))
+                .body("snapshot.data.productsQuantity", equalTo(99));
+    }
+
+    @Test
     void lostAdditionResponseCanBeRetriedAndClearUsesProductsRatherThanUnknownSlotIds() {
         var user = registerAndAuthenticateUser();
         String owner = owner(user);
