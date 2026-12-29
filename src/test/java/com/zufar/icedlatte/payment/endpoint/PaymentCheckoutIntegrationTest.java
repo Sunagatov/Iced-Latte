@@ -76,6 +76,31 @@ class PaymentCheckoutIntegrationTest extends AuthenticatedUserIntegrationSupport
         when(stripeSessionGateway.retrieve(sessionId)).thenReturn(retrievedSession);
     }
 
+    @Test
+    void cancellationDuringSessionCreationPreventsTheRedirect() throws StripeException {
+        AuthenticatedUser user = registerAndAuthenticateUser();
+        addCartItem(user, PRODUCT_ID, 1);
+        when(stripeSessionGateway.create(any(SessionCreateParams.class), anyString()))
+                .thenAnswer(invocation -> {
+                    SessionCreateParams params = invocation.getArgument(0);
+                    given(authenticatedJsonSpec("/api/v1/orders", user.accessToken()))
+                            .post("/" + params.getClientReferenceId() + "/cancel")
+                            .then()
+                            .statusCode(HttpStatus.OK.value());
+                    Session session = new Session();
+                    session.setId(sessionId);
+                    session.setUrl(checkoutUrl);
+                    return session;
+                });
+
+        given(authenticatedJsonSpec("/api/v1/payment", user.accessToken()))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .body(checkoutRequestJson())
+                .post("/checkout")
+                .then()
+                .statusCode(HttpStatus.CONFLICT.value());
+    }
+
     @ParameterizedTest
     @CsvSource({"complete,409", "expired,400", "open,502"})
     void checkoutRetryWithoutARedirectCannotStartAnotherPayment(String status, int expectedStatus)

@@ -19,6 +19,8 @@ public interface OrderRepository extends JpaRepository<Order, UUID>, JpaSpecific
     @Query("select o from Order o left join fetch o.items where o.id = :id")
     Optional<Order> findByIdWithItems(UUID id);
 
+    boolean existsByIdAndUserIdAndStatus(UUID id, UUID userId, OrderStatus status);
+
     Optional<Order> findByIdempotencyKeyAndUserId(String idempotencyKey, UUID userId);
 
     Optional<Order> findByStripePaymentIntentId(String stripePaymentIntentId);

@@ -72,14 +72,14 @@ public class CheckoutPaymentService {
         CheckoutPreparation prepared = prepareCheckout(userId, request, idempotencyKey);
 
         UUID orderId = prepared.order().id();
-        if (prepared.providerSessionId() != null) {
-            return retrieveCheckout(orderId, prepared.providerSessionId());
+        String sessionId = prepared.providerSessionId();
+        StripeSessionResult session =
+                sessionId == null ? stripeSessionCreator.create(prepared, customerEmail) : retrieveSession(sessionId);
+        txService.saveStripeDetails(orderId, session);
+        if (sessionId == null) {
+            log.info("checkout.created: orderId={}", orderId);
         }
-
-        StripeSessionResult stripeResult = stripeSessionCreator.create(prepared, customerEmail);
-        txService.saveStripeDetails(orderId, stripeResult);
-        log.info("checkout.created: orderId={}", orderId);
-        return response(orderId, stripeResult);
+        return response(orderId, session);
     }
 
     private CheckoutPreparation prepareCheckout(UUID userId, CreateCheckoutRequestDto request, String idempotencyKey) {
@@ -96,7 +96,7 @@ public class CheckoutPaymentService {
      * Handles idempotent retry. Session.retrieve() is a remote Stripe API call and MUST remain outside
      * any @Transactional method.
      */
-    private CheckoutResponseDto retrieveCheckout(UUID orderId, String sessionId) {
+    private StripeSessionResult retrieveSession(String sessionId) {
         try {
             Session session = stripeSessionGateway.retrieve(sessionId);
             if ("expired".equals(session.getStatus())) {
@@ -111,7 +111,7 @@ public class CheckoutPaymentService {
             if (!"open".equals(session.getStatus())) {
                 throw new StripeSessionException("Unexpected checkout session status", null);
             }
-            return response(orderId, new StripeSessionResult(sessionId, session.getUrl()));
+            return new StripeSessionResult(sessionId, session.getUrl());
         } catch (StripeException e) {
             throw new StripeSessionException("Failed to retrieve existing session", e);
         }

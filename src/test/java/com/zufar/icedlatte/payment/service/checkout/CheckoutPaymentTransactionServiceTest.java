@@ -326,6 +326,8 @@ class CheckoutPaymentTransactionServiceTest {
         UUID orderId = UUID.randomUUID();
         Payment payment =
                 Payment.builder().orderId(orderId).status(PaymentStatus.CREATED).build();
+        payment.setUserId(USER_ID);
+        when(orderPaymentApi.isPendingPayment(orderId, USER_ID)).thenReturn(true);
         when(paymentRepository.findByOrderIdForUpdate(orderId)).thenReturn(Optional.of(payment));
 
         service.saveStripeDetails(orderId, new StripeSessionResult("cs_test_123", "https://checkout.stripe.com/..."));
@@ -342,6 +344,8 @@ class CheckoutPaymentTransactionServiceTest {
                 .status(PaymentStatus.STRIPE_SESSION_CREATED)
                 .providerSessionId("cs_test_123")
                 .build();
+        payment.setUserId(USER_ID);
+        when(orderPaymentApi.isPendingPayment(orderId, USER_ID)).thenReturn(true);
         when(paymentRepository.findByOrderIdForUpdate(orderId)).thenReturn(Optional.of(payment));
         service.saveStripeDetails(orderId, new StripeSessionResult("cs_test_123", "https://checkout.stripe.test/same"));
 
@@ -350,6 +354,17 @@ class CheckoutPaymentTransactionServiceTest {
                         new StripeSessionResult("cs_test_different", "https://checkout.stripe.test/different")))
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
         assertThat(payment.getProviderSessionId()).isEqualTo("cs_test_123");
+    }
+
+    @Test
+    void missingSessionIdCannotRestartAPreviouslyBoundCheckout() {
+        Payment payment =
+                Payment.builder().status(PaymentStatus.STRIPE_SESSION_CREATED).build();
+        when(paymentRepository.findByCheckoutIdempotencyKeyAndUserId(IDEMPOTENCY_KEY, USER_ID))
+                .thenReturn(Optional.of(payment));
+        assertThatThrownBy(() -> service.findExistingCheckout(USER_ID, IDEMPOTENCY_KEY))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        verifyNoInteractions(shoppingCartService, orderPaymentApi);
     }
 
     private static CartItemSnapshot cartItem(BigDecimal price) {

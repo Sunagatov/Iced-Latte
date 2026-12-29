@@ -15,6 +15,8 @@ public interface OrderPaymentApi {
 
     Optional<OrderSnapshot> findByStripePaymentIntentId(String paymentIntentId);
 
+    boolean isPendingPayment(UUID orderId, UUID userId);
+
     boolean confirmPayment(UUID orderId, String reason);
 
     boolean expirePayment(UUID orderId, String reason);

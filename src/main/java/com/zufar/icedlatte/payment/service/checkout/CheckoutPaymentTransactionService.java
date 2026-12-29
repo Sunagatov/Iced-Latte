@@ -95,7 +95,7 @@ public class CheckoutPaymentTransactionService {
                             ? orderPaymentApi.getSnapshotWithItems(existing.getOrderId())
                             : orderPaymentApi.getSnapshot(existing.getOrderId()));
                     log.info("checkout.idempotent_hit: orderId={}", order.id());
-                    if (order.status() != OrderStatusSnapshot.PENDING_PAYMENT) {
+                    if (!userId.equals(order.userId()) || order.status() != OrderStatusSnapshot.PENDING_PAYMENT) {
                         throw checkoutConflict();
                     }
                     return new CheckoutPreparation(order, existing.getProviderSessionId(), existing.getCreatedAt());
@@ -107,6 +107,9 @@ public class CheckoutPaymentTransactionService {
         // Use the same row lock as webhooks, only after the remote call has returned.
         Payment payment = paymentRepository.findByOrderIdForUpdate(orderId).orElseThrow();
         requireOpenPayment(payment);
+        if (!orderPaymentApi.isPendingPayment(orderId, payment.getUserId())) {
+            throw checkoutConflict();
+        }
         if (payment.getProviderSessionId() != null) {
             if (!payment.getProviderSessionId().equals(stripeResult.sessionId())) {
                 throw checkoutConflict();
@@ -122,8 +125,9 @@ public class CheckoutPaymentTransactionService {
             throw new BadRequestException(
                     "Previous checkout session expired. Please retry with a new Idempotency-Key.");
         }
-        if (payment.getStatus() != PaymentStatus.CREATED
-                && payment.getStatus() != PaymentStatus.STRIPE_SESSION_CREATED) {
+        PaymentStatus expected =
+                payment.getProviderSessionId() == null ? PaymentStatus.CREATED : PaymentStatus.STRIPE_SESSION_CREATED;
+        if (payment.getStatus() != expected) {
             throw checkoutConflict();
         }
     }

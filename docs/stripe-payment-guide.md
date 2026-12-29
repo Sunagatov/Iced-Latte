@@ -194,6 +194,8 @@ payment.setProviderSessionId(stripeResult.sessionId());
 payment.setStatus(PaymentStatus.STRIPE_SESSION_CREATED);
 ```
 
+After both creation and retrieval, the backend checks that the order is still pending payment and belongs to the payer. A cancellation committed while waiting for Stripe prevents the redirect. This check cannot revoke a URL already issued to a browser.
+
 ### Step 5 — Frontend redirects to Stripe
 
 ```typescript
@@ -214,18 +216,9 @@ The browser is redirected to `/checkout/success?order_id=...`.
 
 ### Step 9 — Success page polls for status
 
-```typescript
-// CheckoutSuccess.tsx — polls every 2s, max 5 retries
-const result = await getCheckoutStatus(orderId)
-if (result.orderStatus === 'PAID') {
-  setStatus('paid')
-  resetCart()  // Clear frontend cart only after confirmed payment
-}
-```
+The page checks the current account and order ID, then retries a pending payment up to five times at two-second intervals. A cancelled order, refund request, refund or reconciliation problem gets its own message and an order history link. Conflicting payment evidence does not trigger purchase analytics. A confirmed purchase refreshes the current cart from the server.
 
-**Primary path:** Webhook already updated the status. First poll returns PAID.
-
-**Fallback path:** If webhook hasn't arrived (common in local dev), the backend calls `Session.retrieve()` to check Stripe directly. This is the reconciliation fallback — real payment systems never rely on a single delivery mechanism for money.
+If the webhook has not arrived, the backend can check a saved session ID directly during an authenticated status request. The same confirmation service validates the amount and currency on both paths.
 
 ---
 
@@ -880,15 +873,7 @@ const POLL_INTERVAL_MS = 2000
 
 ### Cart State Management
 
-The cart is **not** cleared when the user clicks "Place order." It's cleared only after the backend confirms payment:
-
-```typescript
-if (result.orderStatus === 'PAID') {
-  resetCart()  // Only after confirmed payment
-}
-```
-
-If the user closes the Stripe tab, the cart is still intact. The backend clears the cart in the webhook handler (atomically with the payment confirmation). The frontend clears its local state when polling confirms PAID.
+The cart remains intact when checkout starts. The backend clears the user’s cart on successful payment confirmation. Opening a paid receipt refreshes the frontend cart from the server, preserving items added after confirmation. It does not issue a cart deletion.
 
 ---
 

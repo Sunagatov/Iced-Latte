@@ -72,7 +72,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: "The checkout session has completed. Check order status before attempting checkout again. Payment may still be processing."
+          description: "Checkout cannot be resumed safely. Check order status before attempting checkout again. Payment may still be processing."
         "502":
           description: "The provider could not supply a usable checkout session. Retain the same idempotency key for retries."
 

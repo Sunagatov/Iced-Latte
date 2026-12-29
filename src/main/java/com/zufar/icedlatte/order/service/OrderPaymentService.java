@@ -48,6 +48,12 @@ public class OrderPaymentService implements OrderPaymentApi {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public boolean isPendingPayment(UUID orderId, UUID userId) {
+        return orderRepository.existsByIdAndUserIdAndStatus(orderId, userId, OrderStatus.PENDING_PAYMENT);
+    }
+
+    @Override
     @Transactional
     public boolean confirmPayment(UUID orderId, String reason) {
         return transitionPaymentOrder(orderId, OrderEvent.PENDING_PAYMENT_CONFIRMED, OrderStatus.PAID, reason);
