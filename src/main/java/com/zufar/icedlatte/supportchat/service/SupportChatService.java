@@ -63,7 +63,7 @@ public class SupportChatService {
         ensureOwnsConversation(user.id(), conversationId);
         int safeSize = Math.clamp(size, 1, MAX_PAGE_SIZE);
         OffsetDateTime createdAfter = OffsetDateTime.now().minusDays(properties.retentionDays());
-        Sort sortObject = Sort.by(Sort.Direction.ASC, "createdAt");
+        Sort sortObject = Sort.by(Sort.Direction.ASC, "createdAt", "id");
         PageRequest pageable = PageRequestFactory.of(Math.max(page, 0), safeSize, sortObject);
         return messageRepository.findByConversationIdAndVisibleToCustomerTrueAndCreatedAtAfter(
                 conversationId, createdAfter, pageable);

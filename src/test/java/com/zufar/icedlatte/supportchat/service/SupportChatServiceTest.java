@@ -21,6 +21,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 
@@ -504,7 +505,9 @@ class SupportChatServiceTest {
                 .findByConversationIdAndVisibleToCustomerTrueAndCreatedAtAfter(
                         eq(CONVERSATION_ID),
                         any(OffsetDateTime.class),
-                        argThat(page -> page.getPageNumber() == 0 && page.getPageSize() == 50));
+                        argThat(page -> page.getPageNumber() == 0
+                                && page.getPageSize() == 50
+                                && page.getSort().equals(Sort.by("createdAt", "id"))));
     }
 
     private SupportChatService enabledService() {
