@@ -30,7 +30,6 @@ import com.zufar.icedlatte.review.repository.ProductReviewRepository;
 import com.zufar.icedlatte.review.service.ai.summary.ProductReviewSummaryDebouncer;
 import com.zufar.icedlatte.review.service.validator.ProductReviewValidator;
 import com.zufar.icedlatte.user.api.UserLookupApi;
-import com.zufar.icedlatte.user.api.dto.UserLookupSnapshot;
 
 import lombok.RequiredArgsConstructor;
 
@@ -117,14 +116,7 @@ public class ProductReviewManager implements ReviewMaintenanceApi {
         reviewRepository.lockVotes(productReviewId);
         upsertProductReviewLike(userId, productId, productReviewId, newProductReviewLike);
 
-        reviewRepository.updateLikesCount(productReviewId);
-        reviewRepository.updateDislikesCount(productReviewId);
-
-        ProductReview productReview = reviewRepository
-                .findById(productReviewId)
-                .orElseThrow(() -> new ReviewNotFoundException(productReviewId));
-        UserLookupSnapshot user = userLookupApi.getUserById(productReview.getUserId());
-        return productReviewDtoConverter.toProductReviewDto(productReview, user);
+        return refreshVotesAndReadReview(productReviewId);
     }
 
     @Transactional(propagation = Propagation.REQUIRED, isolation = Isolation.READ_COMMITTED)
@@ -135,8 +127,11 @@ public class ProductReviewManager implements ReviewMaintenanceApi {
                 .findByUserIdAndProductReviewId(userId, productReviewId)
                 .ifPresent(productReviewLikeRepository::delete);
         productReviewLikeRepository.flush();
-        reviewRepository.updateLikesCount(productReviewId);
-        reviewRepository.updateDislikesCount(productReviewId);
+        return refreshVotesAndReadReview(productReviewId);
+    }
+
+    private ProductReviewDto refreshVotesAndReadReview(UUID productReviewId) {
+        reviewRepository.updateVoteCounts(productReviewId);
         ProductReview review = reviewRepository
                 .findById(productReviewId)
                 .orElseThrow(() -> new ReviewNotFoundException(productReviewId));
@@ -146,8 +141,7 @@ public class ProductReviewManager implements ReviewMaintenanceApi {
     @Override
     @Transactional(propagation = Propagation.REQUIRED, isolation = Isolation.READ_COMMITTED)
     public void refreshAllCounts() {
-        reviewRepository.updateAllLikesCounts();
-        reviewRepository.updateAllDislikesCounts();
+        reviewRepository.updateAllVoteCounts();
     }
 
     @Transactional(propagation = Propagation.REQUIRED, isolation = Isolation.READ_COMMITTED)
@@ -164,10 +158,7 @@ public class ProductReviewManager implements ReviewMaintenanceApi {
         productReviewLikeRepository.flush();
         reviewRepository.deleteAll(reviews);
         reviewRepository.flush();
-        for (UUID reviewId : affectedReviews) {
-            reviewRepository.updateLikesCount(reviewId);
-            reviewRepository.updateDislikesCount(reviewId);
-        }
+        affectedReviews.forEach(reviewRepository::updateVoteCounts);
         reviews.stream().map(ProductReview::getProductId).distinct().sorted().forEach(this::refreshReviewState);
     }
 

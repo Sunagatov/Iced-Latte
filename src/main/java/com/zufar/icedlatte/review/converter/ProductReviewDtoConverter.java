@@ -42,7 +42,7 @@ public interface ProductReviewDtoConverter {
     default RatingMap convertToProductRatingMap(List<ProductRatingCount> productRatingCountPairs) {
         var productRatingMap = new RatingMap();
         for (ProductRatingCount productRatingCount : productRatingCountPairs) {
-            int count = (int) productRatingCount.count();
+            int count = Math.toIntExact(productRatingCount.count());
             int rating = productRatingCount.productRating();
             switch (rating) {
                 case 5 -> productRatingMap.setStar5(count);

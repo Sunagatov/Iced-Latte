@@ -2,6 +2,7 @@ package com.zufar.icedlatte.review.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -42,57 +43,34 @@ class ProductReviewsStatisticsTest {
     PaginationConfig paginationConfig;
 
     @Test
-    @DisplayName("Should return stats with correct avg rating and rating map")
-    void shouldReturnStatsWithCorrectAvgRatingAndRatingMap() {
+    void derivesRoundedAverageCountAndHistogramFromTheSameGroups() {
         UUID productId = UUID.randomUUID();
-        List<ProductRatingCount> ratingCounts = List.of(new ProductRatingCount(1, 1));
-        RatingMap expectedRatingMap = new RatingMap(1, 0, 0, 0, 0);
-
-        when(reviewRepository.getAvgRatingByProductId(productId)).thenReturn(1.0);
-        when(reviewRepository.getReviewCountProductById(productId)).thenReturn(1);
-        when(reviewRepository.getRatingsMapByProductId(productId)).thenReturn(ratingCounts);
-        when(productReviewDtoConverter.convertToProductRatingMap(ratingCounts)).thenReturn(expectedRatingMap);
+        var ratings = List.of(new ProductRatingCount(1, 1), new ProductRatingCount(5, 2));
+        RatingMap expected = new RatingMap(2, 0, 0, 0, 1);
+        when(reviewRepository.getRatingsMapByProductId(productId)).thenReturn(ratings);
+        when(productReviewDtoConverter.convertToProductRatingMap(ratings)).thenReturn(expected);
 
         ProductReviewRatingStats result = productReviewsProvider.getStatistics(productId);
 
         assertEquals(productId, result.getProductId());
-        assertEquals(1.0, result.getAvgRating());
-        assertEquals(1, result.getReviewsCount());
-        assertEquals(expectedRatingMap, result.getRatingMap());
-
+        assertEquals(3.7, result.getAvgRating());
+        assertEquals(3, result.getReviewsCount());
+        assertEquals(expected, result.getRatingMap());
         verify(productReviewValidator).validateProductExists(productId);
+        verify(reviewRepository).getRatingsMapByProductId(productId);
+        verifyNoMoreInteractions(reviewRepository);
     }
 
     @Test
-    @DisplayName("Should return zero avg rating when repository returns null")
-    void shouldReturnZeroAvgRatingWhenRepositoryReturnsNull() {
+    void returnsZeroAverageAndEmptyHistogramForNoReviews() {
         UUID productId = UUID.randomUUID();
-        List<ProductRatingCount> ratingCounts = List.of();
-        RatingMap emptyRatingMap = new RatingMap();
+        when(reviewRepository.getRatingsMapByProductId(productId)).thenReturn(List.of());
+        when(productReviewDtoConverter.convertToProductRatingMap(List.of())).thenReturn(new RatingMap());
 
-        when(reviewRepository.getAvgRatingByProductId(productId)).thenReturn(null);
-        when(reviewRepository.getReviewCountProductById(productId)).thenReturn(0);
-        when(reviewRepository.getRatingsMapByProductId(productId)).thenReturn(ratingCounts);
-        when(productReviewDtoConverter.convertToProductRatingMap(ratingCounts)).thenReturn(emptyRatingMap);
-
-        ProductReviewRatingStats result = productReviewsProvider.getStatistics(productId);
+        var result = productReviewsProvider.getStatistics(productId);
 
         assertEquals(0.0, result.getAvgRating());
         assertEquals(0, result.getReviewsCount());
-        verify(productReviewValidator).validateProductExists(productId);
-    }
-
-    @Test
-    @DisplayName("Should return empty rating map when repository returns null rating counts")
-    void shouldReturnEmptyRatingMapWhenRepositoryReturnsNullRatingCounts() {
-        UUID productId = UUID.randomUUID();
-
-        when(reviewRepository.getAvgRatingByProductId(productId)).thenReturn(0.0);
-        when(reviewRepository.getReviewCountProductById(productId)).thenReturn(0);
-        when(reviewRepository.getRatingsMapByProductId(productId)).thenReturn(null);
-
-        ProductReviewRatingStats result = productReviewsProvider.getStatistics(productId);
-
         assertEquals(new RatingMap(), result.getRatingMap());
         verify(productReviewValidator).validateProductExists(productId);
     }

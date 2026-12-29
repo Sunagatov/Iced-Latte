@@ -8,6 +8,9 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
@@ -18,7 +21,6 @@ import com.zufar.icedlatte.common.pagination.PageRequestFactory;
 import com.zufar.icedlatte.openapi.dto.ProductReviewDto;
 import com.zufar.icedlatte.openapi.dto.ProductReviewRatingStats;
 import com.zufar.icedlatte.openapi.dto.ProductReviewsAndRatingsWithPagination;
-import com.zufar.icedlatte.openapi.dto.RatingMap;
 import com.zufar.icedlatte.review.converter.ProductReviewDtoConverter;
 import com.zufar.icedlatte.review.dto.ProductRatingCount;
 import com.zufar.icedlatte.review.entity.ProductReview;
@@ -30,9 +32,7 @@ import com.zufar.icedlatte.user.api.UserLookupApi;
 import com.zufar.icedlatte.user.api.dto.UserLookupSnapshot;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ProductReviewsProvider {
@@ -55,9 +55,10 @@ public class ProductReviewsProvider {
         var pageRequest =
                 buildValidatedReviewsPageRequest(pageNumber, pageSize, sortAttribute, sortDirection, productRatings);
 
-        var responsePage =
-                toProductReviewDto(reviewRepository.findAllProductReviews(productId, productRatings, pageRequest));
-        return productReviewDtoConverter.toProductReviewsAndRatingsWithPagination(responsePage);
+        var reviews = productRatings == null
+                ? reviewRepository.findPageByProductId(productId, pageRequest)
+                : reviewRepository.findPageByProductIdAndProductRatingIn(productId, productRatings, pageRequest);
+        return productReviewDtoConverter.toProductReviewsAndRatingsWithPagination(toProductReviewDto(reviews));
     }
 
     @Transactional(propagation = Propagation.REQUIRED, isolation = Isolation.READ_COMMITTED, readOnly = true)
@@ -81,13 +82,11 @@ public class ProductReviewsProvider {
         return productReviewDtoConverter.toProductReviewsAndRatingsWithPagination(responsePage);
     }
 
-    private org.springframework.data.domain.Page<ProductReviewDto> toProductReviewDto(
-            org.springframework.data.domain.Page<ProductReview> page) {
+    private Page<ProductReviewDto> toProductReviewDto(Page<ProductReview> page) {
         Set<UUID> userIds =
                 page.getContent().stream().map(ProductReview::getUserId).collect(Collectors.toSet());
         if (userIds.isEmpty()) {
-            return page.map(productReview -> productReviewDtoConverter.toProductReviewDto(
-                    productReview, userLookupApi.getUserById(productReview.getUserId())));
+            return new PageImpl<>(List.of(), page.getPageable(), page.getTotalElements());
         }
         Map<UUID, UserLookupSnapshot> usersById = userLookupApi.getUsersByIds(userIds).stream()
                 .collect(Collectors.toMap(UserLookupSnapshot::id, Function.identity()));
@@ -102,7 +101,7 @@ public class ProductReviewsProvider {
                 productReview, userLookupApi.getUserById(productReview.getUserId()));
     }
 
-    private org.springframework.data.domain.Pageable buildValidatedReviewsPageRequest(
+    private Pageable buildValidatedReviewsPageRequest(
             @Nullable Integer pageNumber,
             @Nullable Integer pageSize,
             @Nullable String sortAttribute,
@@ -121,20 +120,19 @@ public class ProductReviewsProvider {
     public ProductReviewRatingStats getStatistics(final UUID productId) {
         productReviewValidator.validateProductExists(productId);
 
-        Double avg = reviewRepository.getAvgRatingByProductId(productId);
-        double avgRating = avg != null ? avg : 0.0;
+        // READ COMMITTED can see a different set of reviews on each statement.
+        List<ProductRatingCount> ratings = reviewRepository.getRatingsMapByProductId(productId);
+        long count = 0;
+        long totalStars = 0;
+        for (ProductRatingCount rating : ratings) {
+            count += rating.count();
+            totalStars += rating.productRating() * rating.count();
+        }
+        double average = count == 0 ? 0.0 : Math.round((double) totalStars / count * 10.0) / 10.0;
         return new ProductReviewRatingStats(
                 productId,
-                Math.round(avgRating * 10.0) / 10.0,
-                reviewRepository.getReviewCountProductById(productId),
-                getProductRatingMap(productId));
-    }
-
-    private RatingMap getProductRatingMap(UUID productId) {
-        List<ProductRatingCount> productRatingCountPairs = reviewRepository.getRatingsMapByProductId(productId);
-        if (productRatingCountPairs == null) {
-            return new RatingMap();
-        }
-        return productReviewDtoConverter.convertToProductRatingMap(productRatingCountPairs);
+                average,
+                Math.toIntExact(count),
+                productReviewDtoConverter.convertToProductRatingMap(ratings));
     }
 }

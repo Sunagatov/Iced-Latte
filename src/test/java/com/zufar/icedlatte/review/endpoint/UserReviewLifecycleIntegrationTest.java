@@ -2,7 +2,9 @@ package com.zufar.icedlatte.review.endpoint;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.isOneOf;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -140,6 +142,38 @@ class UserReviewLifecycleIntegrationTest extends AuthenticatedUserIntegrationSup
                 .statusCode(HttpStatus.OK.value())
                 .body("reviewsWithRatings", hasSize(0))
                 .body("totalElements", equalTo(0));
+    }
+
+    @Test
+    void publicRatingFiltersAndStatisticsAgreeWithStoredReviews() {
+        createReview(registerAndAuthenticateUser());
+        var product = java.util.UUID.fromString(PRODUCT_ID);
+        var expected = jdbc.queryForMap(
+                "SELECT count(*) AS total, count(*) FILTER (WHERE rating IN (3, 5)) AS matching, "
+                        + "count(*) FILTER (WHERE rating = 5) AS fives, round(avg(rating), 1) AS average "
+                        + "FROM product_reviews WHERE product_id = ?",
+                product);
+        given(jsonSpec(ProductReviewsEndpoint.PRODUCT_REVIEWS_URL))
+                .get("/{productId}/reviews", PRODUCT_ID)
+                .then()
+                .statusCode(200)
+                .body("totalElements", equalTo(((Number) expected.get("total")).intValue()));
+
+        given(jsonSpec(ProductReviewsEndpoint.PRODUCT_REVIEWS_URL))
+                .queryParam("productRatings", "3,5")
+                .get("/{productId}/reviews", PRODUCT_ID)
+                .then()
+                .statusCode(200)
+                .body("totalElements", equalTo(((Number) expected.get("matching")).intValue()))
+                .body("reviewsWithRatings.productRating", everyItem(isOneOf(3, 5)));
+
+        given(jsonSpec(ProductReviewsEndpoint.PRODUCT_REVIEWS_URL))
+                .get("/{productId}/reviews/statistics", PRODUCT_ID)
+                .then()
+                .statusCode(200)
+                .body("reviewsCount", equalTo(((Number) expected.get("total")).intValue()))
+                .body("ratingMap.star5", equalTo(((Number) expected.get("fives")).intValue()))
+                .body("avgRating", equalTo(((Number) expected.get("average")).floatValue()));
     }
 
     private String createReview(AuthenticatedUser user) {

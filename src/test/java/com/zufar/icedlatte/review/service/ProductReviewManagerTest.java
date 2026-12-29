@@ -112,8 +112,7 @@ class ProductReviewManagerTest {
         order.verify(productReviewLikeRepository).flush();
         order.verify(reviewRepository).deleteAll(java.util.List.of(ownReview));
         order.verify(reviewRepository).flush();
-        order.verify(reviewRepository).updateLikesCount(reviewId);
-        order.verify(reviewRepository).updateDislikesCount(reviewId);
+        order.verify(reviewRepository).updateVoteCounts(reviewId);
         order.verify(productReviewProductGateway).refreshReviewAggregates(productId);
         verify(summaryDebouncer).schedule(productId);
     }
@@ -137,8 +136,7 @@ class ProductReviewManagerTest {
         order.verify(productReviewLikeRepository).findByUserIdAndProductReviewId(userId, reviewId);
         order.verify(productReviewLikeRepository).delete(vote);
         order.verify(productReviewLikeRepository).flush();
-        order.verify(reviewRepository).updateLikesCount(reviewId);
-        order.verify(reviewRepository).updateDislikesCount(reviewId);
+        order.verify(reviewRepository).updateVoteCounts(reviewId);
     }
 
     @Test
@@ -151,8 +149,7 @@ class ProductReviewManagerTest {
         service.removeLike(productId, reviewId, userId);
         service.removeLike(productId, reviewId, userId);
         verify(productReviewLikeRepository, never()).delete(any());
-        verify(reviewRepository, times(2)).updateLikesCount(reviewId);
-        verify(reviewRepository, times(2)).updateDislikesCount(reviewId);
+        verify(reviewRepository, times(2)).updateVoteCounts(reviewId);
     }
 
     @Nested
@@ -404,8 +401,7 @@ class ProductReviewManagerTest {
 
             assertThat(result).isEqualTo(expectedDto);
             verify(productReviewLikeRepository, never()).saveAndFlush(any());
-            verify(reviewRepository).updateLikesCount(reviewId);
-            verify(reviewRepository).updateDislikesCount(reviewId);
+            verify(reviewRepository).updateVoteCounts(reviewId);
         }
     }
 }

@@ -27,18 +27,10 @@ public interface ProductReviewRepository extends JpaRepository<ProductReview, UU
 
     Page<ProductReview> findAllByUserId(UUID userId, Pageable pageable);
 
-    @Query("SELECT review FROM ProductReview review " + "WHERE review.productId = :productId AND "
-            + "(:productRatings IS NULL OR review.productRating IN :productRatings) ")
-    Page<ProductReview> findAllProductReviews(
-            @Param("productId") UUID productId,
-            @Param("productRatings") List<Integer> productRatings,
-            Pageable pageable);
+    Page<ProductReview> findPageByProductId(UUID productId, Pageable pageable);
 
-    @Query("SELECT COUNT(pr) " + "FROM ProductReview pr " + "WHERE pr.productId = :productId")
-    Integer getReviewCountProductById(UUID productId);
-
-    @Query("SELECT AVG(pr.productRating) " + "FROM ProductReview pr " + "WHERE pr.productId = :productId")
-    Double getAvgRatingByProductId(UUID productId);
+    Page<ProductReview> findPageByProductIdAndProductRatingIn(
+            UUID productId, List<Integer> productRatings, Pageable pageable);
 
     @Query(
             "SELECT new com.zufar.icedlatte.review.dto.ProductRatingCount(productReview.productRating, COUNT(productReview.productRating)) "
@@ -51,49 +43,21 @@ public interface ProductReviewRepository extends JpaRepository<ProductReview, UU
 
     boolean existsByIdAndProductId(UUID id, UUID productId);
 
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query(
-            nativeQuery = true,
-            value = "UPDATE product_reviews " + "SET likes_count = ("
-                    + "SELECT count(product_reviews_likes.id) "
-                    + "FROM product_reviews_likes "
-                    + "WHERE product_reviews_likes.is_like = true AND product_reviews_likes.review_id = :productReviewId"
-                    + ") "
-                    + "WHERE product_reviews.id = :productReviewId")
-    void updateLikesCount(final UUID productReviewId);
+    String REFRESH_VOTE_COUNTS = """
+            UPDATE product_reviews review
+            SET (likes_count, dislikes_count) = (
+                SELECT count(*) FILTER (WHERE vote.is_like),
+                       count(*) FILTER (WHERE NOT vote.is_like)
+                FROM product_reviews_likes vote
+                WHERE vote.review_id = review.id
+            )
+            """;
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query(
-            nativeQuery = true,
-            value = "UPDATE product_reviews " + "SET dislikes_count = ("
-                    + "SELECT count(product_reviews_likes.id) "
-                    + "FROM product_reviews_likes "
-                    + "WHERE product_reviews_likes.is_like = false AND product_reviews_likes.review_id = :productReviewId"
-                    + ") "
-                    + "WHERE product_reviews.id = :productReviewId")
-    void updateDislikesCount(final UUID productReviewId);
+    @Query(nativeQuery = true, value = REFRESH_VOTE_COUNTS + "WHERE review.id = :productReviewId")
+    void updateVoteCounts(@Param("productReviewId") UUID productReviewId);
 
-    @SuppressWarnings("SqlWithoutWhere")
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query(
-            nativeQuery = true,
-            value = "UPDATE product_reviews pr " + "SET likes_count = ("
-                    + "SELECT count(prl.id) "
-                    + "FROM product_reviews_likes prl "
-                    + "WHERE prl.is_like = true AND prl.review_id = pr.id"
-                    + ") "
-                    + "WHERE pr.id IS NOT NULL")
-    void updateAllLikesCounts();
-
-    @SuppressWarnings("SqlWithoutWhere")
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query(
-            nativeQuery = true,
-            value = "UPDATE product_reviews pr " + "SET dislikes_count = ("
-                    + "SELECT count(prl.id) "
-                    + "FROM product_reviews_likes prl "
-                    + "WHERE prl.is_like = false AND prl.review_id = pr.id"
-                    + ") "
-                    + "WHERE pr.id IS NOT NULL")
-    void updateAllDislikesCounts();
+    @Query(nativeQuery = true, value = REFRESH_VOTE_COUNTS)
+    void updateAllVoteCounts();
 }

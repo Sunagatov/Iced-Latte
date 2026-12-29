@@ -73,7 +73,7 @@ class ProductReviewsProviderTest {
         var review =
                 ProductReview.builder().id(UUID.randomUUID()).userId(userId).build();
         var page = new PageImpl<>(List.of(review));
-        when(reviewRepository.findAllProductReviews(eq(productId), eq(null), any(Pageable.class)))
+        when(reviewRepository.findPageByProductId(eq(productId), any(Pageable.class)))
                 .thenReturn(page);
         var user = user();
         when(userLookupApi.getUsersByIds(Set.of(userId))).thenReturn(Set.of(user));

@@ -72,15 +72,38 @@ class ReviewAggregateConcurrencyTest {
                     try (var c = connection()) {
                         query(c, ProductReviewRepository.class, "lockVotes", reviewId);
                         vote(c);
-                        query(c, ProductReviewRepository.class, "updateLikesCount", reviewId);
+                        query(c, ProductReviewRepository.class, "updateVoteCounts", reviewId);
                         c.commit();
                     }
                 },
                 ProductReviewRepository.class,
                 "lockVotes",
-                "updateLikesCount",
+                "updateVoteCounts",
                 reviewId);
         assertThat(number("SELECT likes_count FROM product_reviews")).isEqualTo(2.0);
+    }
+
+    @Test
+    void voteRefreshCountsBothChoicesAndResetsEmptyReviews() throws Exception {
+        try (var c = connection()) {
+            vote(c);
+            sql(c, "INSERT INTO product_reviews_likes VALUES ('" + UUID.randomUUID() + "','" + reviewId + "',false)");
+            query(c, ProductReviewRepository.class, "updateVoteCounts", reviewId);
+            c.commit();
+            assertThat(number("SELECT likes_count FROM product_reviews")).isEqualTo(1);
+            assertThat(number("SELECT dislikes_count FROM product_reviews")).isEqualTo(1);
+
+            sql(c, "DELETE FROM product_reviews_likes");
+            sql(
+                    c,
+                    ProductReviewRepository.class
+                            .getMethod("updateAllVoteCounts")
+                            .getAnnotation(Query.class)
+                            .value());
+            c.commit();
+            assertThat(number("SELECT likes_count FROM product_reviews")).isZero();
+            assertThat(number("SELECT dislikes_count FROM product_reviews")).isZero();
+        }
     }
 
     private void race(CheckedTask second, Class<?> repo, String lock, String update, UUID id) throws Exception {
