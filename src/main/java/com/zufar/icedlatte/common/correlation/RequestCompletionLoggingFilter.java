@@ -2,6 +2,7 @@ package com.zufar.icedlatte.common.correlation;
 
 import java.io.IOException;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -12,6 +13,8 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.availability.ApplicationAvailability;
+import org.springframework.boot.availability.ReadinessState;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -22,10 +25,12 @@ import org.springframework.web.servlet.HandlerMapping;
 import com.zufar.icedlatte.common.http.ApiPaths;
 import com.zufar.icedlatte.common.http.RequestPathUtils;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Component
 @Order(2)
+@RequiredArgsConstructor
 @Slf4j(topic = "http.access")
 public class RequestCompletionLoggingFilter extends OncePerRequestFilter {
 
@@ -33,6 +38,9 @@ public class RequestCompletionLoggingFilter extends OncePerRequestFilter {
 
     public static final String OUTCOME =
             "http.request.completed: method={}, path={}, status={}, duration_ms={}, authenticated={}, outcome={}";
+
+    private final ApplicationAvailability availability;
+    private final AtomicBoolean startupProbeReported = new AtomicBoolean();
 
     @Value("${logging.slow-request-threshold-ms:1000}")
     private long slowRequestThresholdMs;
@@ -59,8 +67,10 @@ public class RequestCompletionLoggingFilter extends OncePerRequestFilter {
             @NonNull FilterChain filterChain)
             throws ServletException, IOException {
         long start = System.currentTimeMillis();
+        boolean completed = false;
         try {
             filterChain.doFilter(request, response);
+            completed = true;
         } finally {
             long durationMs = System.currentTimeMillis() - start;
             int status = response.getStatus();
@@ -81,7 +91,9 @@ public class RequestCompletionLoggingFilter extends OncePerRequestFilter {
 
             Object[] args = {method, path, status, durationMs, authenticated, outcome};
 
-            if (status >= 500) {
+            if (completed && status == HttpServletResponse.SC_SERVICE_UNAVAILABLE && isFirstStartupProbe(request)) {
+                log.warn(OUTCOME, args);
+            } else if (status >= 500) {
                 log.error(OUTCOME, args);
             } else if (status == 404 && RequestPathUtils.isPublicInternetNoise(path)) {
                 log.debug(OUTCOME, args);
@@ -99,6 +111,15 @@ public class RequestCompletionLoggingFilter extends OncePerRequestFilter {
                 log.info(OUTCOME, args);
             }
         }
+    }
+
+    // Boot refuses traffic until the catalogue warmup finishes. Repeated failures must still alert.
+    private boolean isFirstStartupProbe(HttpServletRequest request) {
+        return "GET".equals(request.getMethod())
+                && "/readyz".equals(request.getRequestURI())
+                && "127.0.0.1".equals(request.getRemoteAddr())
+                && availability.getLastChangeEvent(ReadinessState.class) == null
+                && startupProbeReported.compareAndSet(false, true);
     }
 
     private boolean isDebugSuccessPath(String path) {

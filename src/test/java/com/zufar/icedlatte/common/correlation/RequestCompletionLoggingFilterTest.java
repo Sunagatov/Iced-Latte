@@ -12,19 +12,65 @@ import jakarta.servlet.ServletException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.availability.ApplicationAvailabilityBean;
+import org.springframework.boot.availability.AvailabilityChangeEvent;
+import org.springframework.boot.availability.ReadinessState;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("RequestCompletionLoggingFilter unit tests")
 @SuppressWarnings("StaticImportCanBeUsed")
 class RequestCompletionLoggingFilterTest {
 
-    @InjectMocks
-    private RequestCompletionLoggingFilter filter;
+    private final ApplicationAvailabilityBean availability = new ApplicationAvailabilityBean();
+    private final RequestCompletionLoggingFilter filter = new RequestCompletionLoggingFilter(availability);
+
+    @Test
+    void onlyFirstLocalReadiness503DuringStartupIsAWarning() throws Exception {
+        assertThat(logLevel("GET", "/readyz", "192.0.2.1", 503)).isEqualTo(Level.ERROR);
+        assertThat(logLevel("POST", "/readyz", "127.0.0.1", 503)).isEqualTo(Level.ERROR);
+        assertThat(logLevel("GET", "/livez", "127.0.0.1", 503)).isEqualTo(Level.ERROR);
+        assertThat(logLevel("GET", "/api/v1/products", "127.0.0.1", 503)).isEqualTo(Level.ERROR);
+        assertThat(logLevel("GET", "/readyz", "127.0.0.1", 500)).isEqualTo(Level.ERROR);
+        assertThat(logLevel("GET", "/readyz", "127.0.0.1", 503)).isEqualTo(Level.WARN);
+        assertThat(logLevel("GET", "/readyz", "127.0.0.1", 503)).isEqualTo(Level.ERROR);
+    }
+
+    @Test
+    void readinessFailuresAfterStartupAlwaysAlert() throws Exception {
+        availability.onApplicationEvent(new AvailabilityChangeEvent<>(this, ReadinessState.ACCEPTING_TRAFFIC));
+        assertThat(logLevel("GET", "/readyz", "127.0.0.1", 503)).isEqualTo(Level.ERROR);
+        availability.onApplicationEvent(new AvailabilityChangeEvent<>(this, ReadinessState.REFUSING_TRAFFIC));
+        assertThat(logLevel("GET", "/readyz", "127.0.0.1", 503)).isEqualTo(Level.ERROR);
+    }
+
+    private Level logLevel(String method, String path, String address, int status) throws Exception {
+        var request = new MockHttpServletRequest(method, path);
+        request.setRemoteAddr(address);
+        var response = new MockHttpServletResponse();
+        var logger = (Logger) LoggerFactory.getLogger("http.access");
+        var events = new ListAppender<ILoggingEvent>();
+        events.start();
+        logger.addAppender(events);
+        try {
+            filter.doFilterInternal(request, response, (req, res) -> response.setStatus(status));
+            assertThat(response.getStatus()).isEqualTo(status);
+            assertThat(events.list).hasSize(1);
+            return events.list.getFirst().getLevel();
+        } finally {
+            logger.detachAppender(events);
+            events.stop();
+        }
+    }
 
     @Test
     @DisplayName("shouldNotFilter returns true for OPTIONS requests")
