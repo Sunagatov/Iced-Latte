@@ -1,5 +1,6 @@
 package com.zufar.icedlatte.astartup;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -63,10 +64,12 @@ class ProductsReviewsAndRatingInfoUpdaterTest {
 
         @Test
         @DisplayName("refreshes all rating and review metadata in order")
-        void refreshesAllRatingAndReviewMetadataInOrder() {
+        void refreshesAllRatingAndReviewMetadataInOrder() throws InterruptedException {
+            var refreshed = new CountDownLatch(1);
             doAnswer(invocation -> {
                         Consumer<TransactionStatus> callback = invocation.getArgument(0);
                         callback.accept(null);
+                        refreshed.countDown();
                         return null;
                     })
                     .when(transactionTemplate)
@@ -74,7 +77,8 @@ class ProductsReviewsAndRatingInfoUpdaterTest {
 
             updater.run(args);
 
-            verify(transactionTemplate, timeout(1000)).executeWithoutResult(any());
+            assertThat(refreshed.await(5, TimeUnit.SECONDS)).isTrue();
+            verify(transactionTemplate).executeWithoutResult(any());
             InOrder inOrder = inOrder(productReviewProductGateway, reviewMaintenanceApi);
             inOrder.verify(productReviewProductGateway).refreshAllReviewAggregates();
             inOrder.verify(reviewMaintenanceApi).refreshAllCounts();
