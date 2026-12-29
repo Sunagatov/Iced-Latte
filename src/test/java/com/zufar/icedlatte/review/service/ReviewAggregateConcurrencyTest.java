@@ -106,6 +106,28 @@ class ReviewAggregateConcurrencyTest {
         }
     }
 
+    @Test
+    void singleRefreshLeavesOtherReviewsUntouchedAndMaintenanceRefreshesAll() throws Exception {
+        try (var c = connection()) {
+            sql(c, "INSERT INTO product_reviews VALUES ('" + UUID.randomUUID() + "','" + productId + "',5,7,2)");
+            vote(c);
+            query(c, ProductReviewRepository.class, "updateVoteCounts", reviewId);
+            c.commit();
+            assertThat(number("SELECT likes_count FROM product_reviews WHERE rating=5"))
+                    .isEqualTo(7.0);
+            sql(
+                    c,
+                    ProductReviewRepository.class
+                            .getMethod("updateAllVoteCounts")
+                            .getAnnotation(Query.class)
+                            .value());
+            c.commit();
+            assertThat(number("SELECT sum(likes_count) FROM product_reviews")).isEqualTo(1.0);
+            assertThat(number("SELECT sum(dislikes_count) FROM product_reviews"))
+                    .isZero();
+        }
+    }
+
     private void race(CheckedTask second, Class<?> repo, String lock, String update, UUID id) throws Exception {
         try (var first = connection();
                 var executor = Executors.newVirtualThreadPerTaskExecutor()) {

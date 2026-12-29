@@ -136,7 +136,8 @@ class ProductReviewValidatorTest {
         assertThatThrownBy(() -> validator.validateReviewExistsForUser(userId, productId))
                 .isInstanceOf(ReviewConflictException.class)
                 .hasMessageContaining("userId = '%s'", userId)
-                .hasMessageContaining("productId = '%s'", productId);
+                .hasMessageContaining("productId = '%s'", productId)
+                .hasMessageContaining("previous product's review '%s'", existing.getId());
     }
 
     // ── validateProductReviewDeletionAllowed ────────────────────────────────
