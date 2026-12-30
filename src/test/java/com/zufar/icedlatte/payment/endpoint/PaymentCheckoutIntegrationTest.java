@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -25,9 +26,11 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import com.stripe.Stripe;
 import com.stripe.exception.AuthenticationException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.checkout.Session;
+import com.stripe.net.Webhook;
 import com.stripe.param.checkout.SessionCreateParams;
 import com.zufar.icedlatte.cart.endpoint.CartEndpoint;
 import com.zufar.icedlatte.payment.entity.Payment;
@@ -40,6 +43,7 @@ import com.zufar.icedlatte.user.api.UserLookupApi;
 @DisplayName("Payment checkout integration tests")
 class PaymentCheckoutIntegrationTest extends AuthenticatedUserIntegrationSupport {
 
+    private static final String SIGNING_KEY = UUID.randomUUID().toString();
     private static final String PRODUCT_ID = "418499f3-d951-40bf-9414-5cb90ab21ecb";
     private final String sessionId = "cs_test_checkout_" + UUID.randomUUID();
     private final String checkoutUrl = "https://checkout.stripe.test/session/" + sessionId;
@@ -58,6 +62,7 @@ class PaymentCheckoutIntegrationTest extends AuthenticatedUserIntegrationSupport
     @DynamicPropertySource
     static void stripeProperties(DynamicPropertyRegistry registry) {
         registry.add("stripe.enabled", () -> "true");
+        registry.add("stripe.webhook-secret", () -> SIGNING_KEY);
     }
 
     @BeforeEach
@@ -74,6 +79,65 @@ class PaymentCheckoutIntegrationTest extends AuthenticatedUserIntegrationSupport
         when(stripeSessionGateway.create(any(SessionCreateParams.class), anyString()))
                 .thenReturn(createdSession);
         when(stripeSessionGateway.retrieve(sessionId)).thenReturn(retrievedSession);
+    }
+
+    @Test
+    void delayedPaymentNeedsSignedSuccessBeforeCheckoutShowsPaid() throws Exception {
+        AuthenticatedUser user = registerAndAuthenticateUser();
+        addCartItem(user, PRODUCT_ID, 1);
+        UUID orderId = UUID.fromString(given(authenticatedJsonSpec("/api/v1/payment", user.accessToken()))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .body(checkoutRequestJson())
+                .post("/checkout")
+                .then()
+                .statusCode(200)
+                .extract()
+                .path("orderId"));
+        Payment payment = paymentRepository.findByOrderId(orderId).orElseThrow();
+        deliverSession(payment, "checkout.session.completed", "unpaid", "evt_" + UUID.randomUUID());
+        assertThat(paymentRepository.findByOrderId(orderId).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.AWAITING_ASYNC_CONFIRMATION);
+
+        String successId = "evt_" + UUID.randomUUID();
+        deliverSession(payment, "checkout.session.async_payment_succeeded", "paid", successId);
+        deliverSession(payment, "checkout.session.async_payment_succeeded", "paid", successId);
+
+        Payment confirmed = paymentRepository.findByOrderId(orderId).orElseThrow();
+        assertThat(confirmed.getStatus()).isEqualTo(PaymentStatus.PAID);
+        assertThat(confirmed.getRawEventId()).isEqualTo(successId);
+        assertThat(confirmed.getProviderPaymentIntentId()).isEqualTo("pi_" + orderId);
+        var status = given(authenticatedJsonSpec("/api/v1/payment", user.accessToken()))
+                .get("/checkout/{orderId}/status", orderId)
+                .then()
+                .statusCode(200)
+                .extract()
+                .jsonPath();
+        assertThat(status.getString("paymentStatus")).isEqualTo("PAID");
+        assertThat(status.getString("orderStatus")).isEqualTo("PAID");
+    }
+
+    private void deliverSession(Payment payment, String type, String status, String eventId) throws Exception {
+        String payload = """
+                {"id":"%s","object":"event","api_version":"%s","type":"%s","livemode":false,
+                 "data":{"object":{"object":"checkout.session","id":"%s","client_reference_id":"%s",
+                 "payment_status":"%s","payment_intent":"pi_%s","currency":"usd","amount_total":%d}}}
+                """.formatted(
+                        eventId,
+                        Stripe.API_VERSION,
+                        type,
+                        sessionId,
+                        payment.getOrderId(),
+                        status,
+                        payment.getOrderId(),
+                        payment.getAmountMinor());
+        long timestamp = Instant.now().getEpochSecond();
+        String signature = Webhook.Util.computeHmacSha256(SIGNING_KEY, timestamp + "." + payload);
+        given(jsonSpec("/api/v1/payment"))
+                .header("Stripe-Signature", "t=" + timestamp + ",v1=" + signature)
+                .body(payload)
+                .post("/stripe/webhook")
+                .then()
+                .statusCode(200);
     }
 
     @Test

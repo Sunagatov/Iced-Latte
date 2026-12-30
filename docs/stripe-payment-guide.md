@@ -208,11 +208,11 @@ The user enters test card `4242 4242 4242 4242`. Stripe processes the payment.
 
 ### Step 7 — Stripe sends webhook to backend
 
-Stripe sends `POST /api/v1/payment/stripe/webhook` with a `checkout.session.completed` event. The backend verifies the signature, deduplicates the event, and updates the payment and order status to PAID.
+Stripe sends `POST /api/v1/payment/stripe/webhook` with a `checkout.session.completed` event. The backend verifies the signature and deduplicates the event. For a paid session, it reconciles the amount and currency before confirming the payment and order. An unpaid completion moves the payment to `AWAITING_ASYNC_CONFIRMATION` until a later result arrives.
 
 ### Step 8 — Stripe redirects browser to success page
 
-The browser is redirected to `/checkout/success?order_id=...`.
+Stripe redirects the browser to `/checkout/success?session_id=...&order_id=...`. The redirect can arrive before the webhook.
 
 ### Step 9 — Success page polls for status
 
@@ -341,14 +341,14 @@ public boolean isTerminal() {
         || this == FAILED || this == EXPIRED;
 }
 
-// StripeWebhookBusinessProcessor.markPaid()
+// PaymentConfirmationService.confirmPaid()
 if (payment.getStatus().isTerminal()) {
     log.info("payment.webhook.skipped_terminal: ...");
     return;
 }
 ```
 
-Even if a duplicate event somehow passes the event dedup layer, the terminal state guard prevents re-processing. Once a payment is PAID, no webhook can change it.
+Even if a duplicate event somehow passes the event dedup layer, the terminal state guard prevents re-processing. A late session event cannot undo a paid payment. A separate full-refund event can move it to REFUNDED when the order has a pending refund request.
 
 ### Layer 7 — Pessimistic Lock on Payment Row
 
@@ -423,13 +423,17 @@ POST /api/v1/payment/stripe/webhook
 
 ### Events We Handle
 
+In the Stripe sandbox, check the enabled destination for `/api/v1/payment/stripe/webhook` against all five rows below. Match its API version to the Stripe Java SDK. Subscribe to both delayed outcomes even when the initial Checkout session completes successfully. An unpaid completion leaves the order pending. If that customer closes the tab, browser polling cannot reconcile the payment.
+
+Run `mvn -Dtest=PaymentCheckoutIntegrationTest test` to exercise a signed delayed success, duplicate delivery and the status endpoint with isolated PostgreSQL and a simulated session gateway. For hosted acceptance, use a dedicated sandbox shopper, confirm test mode, finish [Stripe test Checkout](https://docs.stripe.com/testing), then verify the callback, processed event, order, payment and confirmation page together. A successful card authorisation alone only verifies provider access.
+
 | Stripe Event | When | What We Do |
 |-------------|------|------------|
-| `checkout.session.completed` | User completed payment | Verify amount → PAID, transition order, clear cart |
+| `checkout.session.completed` | Checkout completed | Paid sessions undergo reconciliation. Unpaid sessions wait for asynchronous confirmation. |
 | `checkout.session.expired` | 31-minute session timeout | EXPIRED, transition order to PAYMENT_EXPIRED |
 | `checkout.session.async_payment_succeeded` | Bank transfer confirmed | Same as completed |
 | `checkout.session.async_payment_failed` | Bank transfer rejected | FAILED, transition order to PAYMENT_FAILED |
-| `charge.refunded` | Refund processed | Transition order from REFUND_REQUESTED → REFUNDED |
+| `charge.refunded` | Charge refunded | Confirm a full refund only for a matching REFUND_REQUESTED order. Ignore partial refunds and unrelated charges. |
 
 ### Error Classification — Retryable vs Non-Retryable
 
@@ -1130,7 +1134,7 @@ NEXT_PUBLIC_FRONTEND_URL=http://localhost:3000
 ### Step 2 — Webhook Secret (Two Options)
 
 **Option A — Without Stripe CLI (simpler):**
-Set `STRIPE_WEBHOOK_SECRET` to any placeholder. The webhook endpoint will reject events, but the **sync fallback** in `PaymentStatusService` calls Stripe directly when the success page polls. This is enough for local testing.
+Set `STRIPE_WEBHOOK_SECRET` to any placeholder. The webhook endpoint will reject events, but the **sync fallback** in `PaymentStatusService` calls Stripe directly when the success page polls. This checks status polling only. Use the signed webhook flow below to test delivery, delayed results and refunds.
 
 **Option B — With Stripe CLI (full webhook flow):**
 ```bash
