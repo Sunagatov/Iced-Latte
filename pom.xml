@@ -8,7 +8,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.4</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -31,29 +31,22 @@
             <dependency>
                 <groupId>com.google.guava</groupId>
                 <artifactId>guava</artifactId>
-                <version>33.7.2-jre</version>
+                <version>33.8.0-jre</version>
             </dependency>
             <dependency>
                 <groupId>at.yawk.lz4</groupId>
                 <artifactId>lz4-java</artifactId>
-                <version>1.11.4</version>
+                <version>1.17.1</version>
             </dependency>
             <dependency>
                 <groupId>org.xerial.snappy</groupId>
                 <artifactId>snappy-java</artifactId>
-                <version>1.1.10.9</version>
+                <version>1.1.10.13</version>
             </dependency>
             <dependency>
                 <groupId>org.springframework.modulith</groupId>
                 <artifactId>spring-modulith-bom</artifactId>
                 <version>${spring-modulith.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-            <dependency>
-                <groupId>io.netty</groupId>
-                <artifactId>netty-bom</artifactId>
-                <version>${netty.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -64,6 +57,7 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <!-- Keep the reviewed bundles in sync with docs/security/dependency-check-applicability.md. -->
             <dependency>
                 <groupId>org.webjars</groupId>
                 <artifactId>swagger-ui</artifactId>
@@ -73,11 +67,6 @@
                 <groupId>org.apache.commons</groupId>
                 <artifactId>commons-compress</artifactId>
                 <version>1.28.0</version>
-            </dependency>
-            <dependency>
-                <groupId>org.apache.kafka</groupId>
-                <artifactId>kafka-clients</artifactId>
-                <version>${kafka.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.apache.kafka</groupId>
@@ -102,11 +91,6 @@
                 <version>${opennlp-tools.version}</version>
             </dependency>
             <dependency>
-                <groupId>io.opentelemetry.proto</groupId>
-                <artifactId>opentelemetry-proto</artifactId>
-                <version>${opentelemetry-proto.version}</version>
-            </dependency>
-            <dependency>
                 <groupId>io.opentelemetry.semconv</groupId>
                 <artifactId>opentelemetry-semconv</artifactId>
                 <version>${opentelemetry-semconv.version}</version>
@@ -126,82 +110,74 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <java.version>25</java.version>
 
-        <!-- ========== DATABASE VERSIONS ========== -->
-        <postgresql.version>42.7.14</postgresql.version>
-
         <!-- ========== SPRING MANAGED DEPENDENCY OVERRIDES ========== -->
-        <jackson-bom.version>3.3.0</jackson-bom.version>
-        <jackson-2-bom.version>2.23.0</jackson-2-bom.version>
-        <kotlin.version>2.4.21</kotlin.version>
-        <netty.version>4.2.20.Final</netty.version>
-        <opentelemetry.version>1.67.0</opentelemetry.version>
+        <jackson-bom.version>3.3.1</jackson-bom.version>
+        <jackson-2-bom.version>2.23.1</jackson-2-bom.version>
+        <opentelemetry.version>1.69.1</opentelemetry.version>
 
         <!-- ========== SECURITY VERSIONS ========== -->
         <nimbus-jose-jwt.version>10.11.1</nimbus-jose-jwt.version>
         <spring-retry.version>2.0.13</spring-retry.version>
-        <bcprov.version>1.86</bcprov.version>
+        <bcprov.version>1.87</bcprov.version>
 
         <!-- ========== SERIALIZATION & LOGGING VERSIONS ========== -->
         <jackson-databind-nullable.version>0.2.13</jackson-databind-nullable.version>
         <logstash-logback-encoder.version>9.0</logstash-logback-encoder.version>
-        <loki-logback-appender.version>2.1.0</loki-logback-appender.version>
+        <loki-logback-appender.version>2.1.1</loki-logback-appender.version>
 
         <!-- ========== CODE GENERATION VERSIONS ========== -->
-        <lombok.version>1.18.48</lombok.version>
         <mapstruct.version>1.6.3</mapstruct.version>
 
         <!-- ========== DOCUMENTATION VERSIONS ========== -->
-        <springdoc-openapi.version>3.2.0</springdoc-openapi.version>
-        <openapi-generator.version>7.27.0</openapi-generator.version>
+        <springdoc-openapi.version>3.3.1</springdoc-openapi.version>
+        <openapi-generator.version>7.29.0</openapi-generator.version>
 
         <!-- ========== TESTING VERSIONS ========== -->
-        <instancio-junit.version>6.2.1</instancio-junit.version>
+        <instancio-junit.version>6.2.2</instancio-junit.version>
         <rest-assured.version>6.3.0</rest-assured.version>
 
         <!-- ========== THIRD-PARTY INTEGRATIONS VERSIONS ========== -->
         <stripe.version>34.1.0</stripe.version>
-        <google-api-client.version>2.9.2</google-api-client.version>
+        <google-api-client.version>2.9.4</google-api-client.version>
 
         <!-- ========== AWS VERSIONS ========== -->
-        <aws-sdk-bom.version>2.57.11</aws-sdk-bom.version>
+        <aws-sdk-bom.version>2.61.10</aws-sdk-bom.version>
 
         <!-- ========== AI VERSIONS ========== -->
-        <langchain4j.version>1.23.0</langchain4j.version>
-        <opennlp-tools.version>2.5.13</opennlp-tools.version>
+        <langchain4j.version>1.26.0</langchain4j.version>
+        <opennlp-tools.version>2.5.14</opennlp-tools.version>
 
         <!-- ========== OBSERVABILITY VERSIONS ========== -->
-        <opentelemetry-proto.version>1.11.1-alpha</opentelemetry-proto.version>
         <opentelemetry-semconv.version>1.45.0</opentelemetry-semconv.version>
-        <sentry.version>8.63.0</sentry.version>
+        <sentry.version>8.69.1</sentry.version>
         <sentry.org/>
         <sentry.project/>
         <sentry.base-url/>
 
         <!-- ========== ARCHITECTURE TESTING VERSIONS ========== -->
-        <spring-modulith.version>2.1.2</spring-modulith.version>
+        <spring-modulith.version>2.2.0</spring-modulith.version>
         <archunit.version>1.5.1</archunit.version>
 
         <!-- ========== STATIC ANALYSIS VERSIONS ========== -->
-        <error-prone.version>2.52.0</error-prone.version>
-        <nullaway.version>0.14.3</nullaway.version>
+        <error-prone.version>2.54.0</error-prone.version>
+        <nullaway.version>0.14.4</nullaway.version>
         <jspecify.version>1.0.1</jspecify.version>
 
         <!-- ========== MUTATION TESTING VERSIONS ========== -->
-        <pitest-maven-plugin.version>1.30.2</pitest-maven-plugin.version>
+        <pitest-maven-plugin.version>1.31.1</pitest-maven-plugin.version>
         <pitest-junit5-plugin.version>1.2.3</pitest-junit5-plugin.version>
 
         <!-- ========== MAVEN PLUGINS VERSIONS ========== -->
-        <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
-        <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
-        <maven-failsafe-plugin.version>3.6.1</maven-failsafe-plugin.version>
-        <maven-enforcer-plugin.version>3.7.0</maven-enforcer-plugin.version>
+        <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
+        <maven-failsafe-plugin.version>3.7.0</maven-failsafe-plugin.version>
+        <maven-enforcer-plugin.version>3.8.0</maven-enforcer-plugin.version>
         <cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
-        <sonar-maven-plugin.version>5.8.0.7211</sonar-maven-plugin.version>
-        <build-helper-maven-plugin.version>3.7.0</build-helper-maven-plugin.version>
-        <spotless-maven-plugin.version>3.11.0</spotless-maven-plugin.version>
+        <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
+        <build-helper-maven-plugin.version>3.9.0</build-helper-maven-plugin.version>
+        <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
         <palantir-java-format.version>2.91.0</palantir-java-format.version>
-        <sentry-maven-plugin.version>0.11.0</sentry-maven-plugin.version>
+        <sentry-maven-plugin.version>0.14.0</sentry-maven-plugin.version>
 
         <!-- ========== OPENAPI CONFIGURATION ========== -->
         <openapi-package>com.zufar.icedlatte.openapi</openapi-package>
@@ -328,6 +304,12 @@
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <!-- The Jackson 2 event mapper discovers Java time support at runtime. -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>org.openapitools</groupId>
@@ -516,11 +498,6 @@
             <artifactId>archunit-junit5</artifactId>
             <version>${archunit.version}</version>
             <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.codehaus.janino</groupId>
-            <artifactId>janino</artifactId>
-            <scope>runtime</scope>
         </dependency>
     </dependencies>
 

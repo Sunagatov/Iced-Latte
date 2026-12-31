@@ -24,32 +24,4 @@
         <cve>CVE-2026-144292</cve>
         <cve>CVE-2026-140391</cve>
     </suppress>
-    <suppress>
-        <notes><![CDATA[
-        Apache Kafka marks CVE-2026-41115 as a documentation/ACL guidance issue.
-        Their advisory lists affected versions 4.0.0 - 4.3.0 and fixed versions 4.0.0 - 4.3.0,
-        so there is no patched kafka-clients release to upgrade to for this specific finding.
-        ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.apache\.kafka/kafka-clients@.*$</packageUrl>
-        <cve>CVE-2026-41115</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-        opentelemetry-semconv is a semantic-conventions artifact and the latest Maven Central
-        release is still 1.41.1. Dependency-Check maps it to the generic OpenTelemetry CPE and
-        reports CVEs that are not remediable via a semconv artifact upgrade at this time.
-        ]]></notes>
-        <packageUrl regex="true">^pkg:maven/io\.opentelemetry\.semconv/opentelemetry-semconv@.*$</packageUrl>
-        <cve>CVE-2026-39882</cve>
-        <cve>CVE-2026-39883</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-        opentelemetry-proto is generated OTLP protobuf classes. The latest Maven Central release
-        is still 1.10.0-alpha, so there is no newer artifact to consume for these findings.
-        ]]></notes>
-        <packageUrl regex="true">^pkg:maven/io\.opentelemetry\.proto/opentelemetry-proto@.*$</packageUrl>
-        <cve>CVE-2026-39882</cve>
-        <cve>CVE-2026-40894</cve>
-    </suppress>
 </suppressions>
