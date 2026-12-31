@@ -56,13 +56,9 @@ public class LoginAttemptService {
 
     @Transactional(propagation = Propagation.REQUIRED, isolation = Isolation.READ_COMMITTED)
     public void unlockExpiredAccounts() {
-        log.debug("scheduler.unlock.start");
-
-        loginAttemptRepository.findExpiredLockedUserEmails().forEach(this::unlockUserAccount);
-        int released = loginAttemptRepository.resetLockedAccounts();
-        log.debug("scheduler.unlock.released: count={}", released);
-
-        log.debug("scheduler.unlock.finish");
+        List<String> released = loginAttemptRepository.releaseExpiredLocks();
+        released.forEach(this::unlockUserAccount);
+        log.debug("scheduler.unlock.released: count={}", released.size());
     }
 
     private void lockUserAccount(String userEmail) {
@@ -81,9 +77,8 @@ public class LoginAttemptService {
     private void unlockUserAccount(String userEmail) {
         int userRows = userAccessControlApi.unlockAccount(userEmail);
         if (userRows == 0) {
-            log.error("auth.account.unlock_failed: userRows={}, message=no rows updated", userRows);
-        } else {
-            log.info("auth.account.unlocked");
+            throw new IllegalStateException("auth.account.unlock_failed: no user row updated");
         }
+        log.info("auth.account.unlocked");
     }
 }

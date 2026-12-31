@@ -41,27 +41,13 @@ public interface LoginAttemptRepository extends JpaRepository<LoginAttemptEntity
     int setUserLockedStatusAndExpiration(
             @Param("email") String userEmail, @Param("expiration") Instant expirationDatetime);
 
-    @Query("""
-            SELECT la.userEmail
-            FROM LoginAttemptEntity la
-            WHERE la.isUserLocked = true
-            AND la.expirationDatetime IS NOT NULL
-            AND la.expirationDatetime <= CURRENT_TIMESTAMP
-            """)
-    List<String> findExpiredLockedUserEmails();
-
-    /** Resets the locked accounts whose lockout expiration time has passed. */
-    // amazonq-ignore-next-line
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Transactional
-    @Query("""
-            UPDATE LoginAttemptEntity la
-            SET la.attempts = 0,
-                la.isUserLocked = false,
-                la.expirationDatetime = NULL,
-                la.lastModified = CURRENT_TIMESTAMP
-            WHERE la.isUserLocked = true
-            AND la.expirationDatetime <= CURRENT_TIMESTAMP
-            """)
-    int resetLockedAccounts();
+    // Return only locks this transaction actually released, including after a concurrent renewal.
+    @Query(value = """
+                    UPDATE login_attempts
+                    SET attempts = 0, is_user_locked = false, expiration_datetime = NULL,
+                        last_modified = CURRENT_TIMESTAMP
+                    WHERE is_user_locked AND expiration_datetime <= CURRENT_TIMESTAMP
+                    RETURNING user_email
+                    """, nativeQuery = true)
+    List<String> releaseExpiredLocks();
 }

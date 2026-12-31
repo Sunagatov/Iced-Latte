@@ -181,31 +181,44 @@ class LoginAttemptServiceTest {
     }
 
     @Test
-    @DisplayName("unlockExpiredAccounts resets stale lock records and unlocks users")
-    void unlockExpiredAccountsResetsStaleLockRecordsAndUnlocksUsers() {
-        when(loginAttemptRepository.findExpiredLockedUserEmails()).thenReturn(java.util.List.of(USER_EMAIL));
+    void unlocksOnlyAccountsReturnedByTheAtomicReset() {
+        when(loginAttemptRepository.releaseExpiredLocks()).thenReturn(List.of(USER_EMAIL));
         when(userAccessControlApi.unlockAccount(USER_EMAIL)).thenReturn(1);
-        when(loginAttemptRepository.resetLockedAccounts()).thenReturn(2);
 
         service.unlockExpiredAccounts();
 
-        InOrder inOrder = inOrder(userAccessControlApi, loginAttemptRepository);
-        inOrder.verify(loginAttemptRepository).findExpiredLockedUserEmails();
+        InOrder inOrder = inOrder(loginAttemptRepository, userAccessControlApi);
+        inOrder.verify(loginAttemptRepository).releaseExpiredLocks();
         inOrder.verify(userAccessControlApi).unlockAccount(USER_EMAIL);
-        inOrder.verify(loginAttemptRepository).resetLockedAccounts();
         verifyNoMoreInteractions(loginAttemptRepository, userAccessControlApi);
     }
 
     @Test
-    @DisplayName("unlockExpiredAccounts propagates database failures for scheduler monitoring")
-    void unlockExpiredAccountsPropagatesDatabaseFailures() {
-        DataAccessResourceFailureException exception = new DataAccessResourceFailureException("database unavailable");
-        when(loginAttemptRepository.resetLockedAccounts()).thenThrow(exception);
+    void emptySweepDoesNotTouchUserAccounts() {
+        when(loginAttemptRepository.releaseExpiredLocks()).thenReturn(List.of());
+
+        service.unlockExpiredAccounts();
+
+        verify(loginAttemptRepository).releaseExpiredLocks();
+        verifyNoMoreInteractions(loginAttemptRepository, userAccessControlApi);
+    }
+
+    @Test
+    void failsTheTransactionIfTheUserWasNotUnlocked() {
+        when(loginAttemptRepository.releaseExpiredLocks()).thenReturn(List.of(USER_EMAIL));
+        when(userAccessControlApi.unlockAccount(USER_EMAIL)).thenReturn(0);
+
+        assertThatThrownBy(service::unlockExpiredAccounts)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageNotContaining(USER_EMAIL);
+    }
+
+    @Test
+    void propagatesDatabaseFailuresForSchedulerMonitoring() {
+        var exception = new DataAccessResourceFailureException("database unavailable");
+        when(loginAttemptRepository.releaseExpiredLocks()).thenThrow(exception);
 
         assertThatThrownBy(service::unlockExpiredAccounts).isSameAs(exception);
-
-        verify(loginAttemptRepository).findExpiredLockedUserEmails();
-        verify(loginAttemptRepository).resetLockedAccounts();
-        verifyNoMoreInteractions(loginAttemptRepository, userAccessControlApi);
+        verifyNoInteractions(userAccessControlApi);
     }
 }
